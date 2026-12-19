@@ -2,7 +2,6 @@ import { Center, Loader } from "@mantine/core";
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
-import "./App.css";
 import { AppLayout } from "./components/AppLayout";
 
 const DashboardPage = lazy(() =>

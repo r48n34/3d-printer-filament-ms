@@ -1,8 +1,50 @@
+@font-face {
+    font-family: "Bricolage Grotesque";
+    src: url("/fonts/bricolage-grotesque-latin-wght.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Instrument Sans Variable";
+    src: url("/fonts/instrument-sans-latin-wght.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+}
+
 :root {
     color-scheme: light;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    --ink: #17231c;
+    --ink-soft: #26372d;
+    --canvas: #f5f3ea;
+    --surface: #fcfbf6;
+    --surface-strong: #fffdf8;
+    --lime: #d7fb4f;
+    --lime-soft: #ecfbb5;
+    --sage: #e8efe4;
+    --line: #dce1d5;
+    --line-strong: #c5cec2;
+    --muted: #5e6e63;
+    --muted-dark: #8fa298;
+    --danger: #b84436;
+    --font-body:
+        "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui,
+        -apple-system, "Segoe UI", sans-serif;
+    --font-display:
+        "Bricolage Grotesque", "Instrument Sans Variable", ui-sans-serif,
+        system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
 }
 
 html,
@@ -12,8 +54,55 @@ body,
     margin: 0;
 }
 
+html {
+    background: var(--canvas);
+}
+
+/* Keep native scrollbars quiet and in-palette on Windows as well as macOS. */
+::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: #b6c4b2;
+    background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #91a692;
+    background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    html {
+        scrollbar-width: thin;
+        scrollbar-color: #b0bfad var(--canvas);
+    }
+}
+
 body {
-    background: #f7f5f1;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-x: hidden;
+}
+
+::selection {
+    background: var(--lime);
+    color: var(--ink);
 }
 
 button,
@@ -21,6 +110,20 @@ input,
 textarea,
 select {
     font: inherit;
+}
+
+button,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+
+a {
+    color: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
 }
 
 .sr-only {

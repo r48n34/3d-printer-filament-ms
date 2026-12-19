@@ -74,6 +74,11 @@ export function SpoolFormModal({
                 value === "" || (typeof value === "number" && value >= 0)
                     ? null
                     : "Price cannot be negative",
+            purchaseCurrency: (value, values) =>
+                values.purchasePrice === "" ||
+                /^[a-zA-Z]{3}$/.test(value.trim())
+                    ? null
+                    : "Use a 3-letter currency code",
         },
     });
 
@@ -104,7 +109,7 @@ export function SpoolFormModal({
             purchaseCurrency:
                 values.purchasePrice === ""
                     ? undefined
-                    : values.purchaseCurrency.trim(),
+                    : values.purchaseCurrency.trim().toUpperCase(),
             notes: clean(values.notes),
             archivedAt: spool?.archivedAt,
             createdAt: spool?.createdAt ?? now,

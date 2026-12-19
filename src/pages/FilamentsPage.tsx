@@ -1,11 +1,8 @@
 import {
     Button,
-    Group,
     SegmentedControl,
     Select,
-    SimpleGrid,
     Skeleton,
-    Stack,
     TextInput,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
@@ -83,30 +80,36 @@ export function FilamentsPage() {
         });
     };
 
+    const hasFilters = Boolean(
+        search.trim() || material || status !== "active",
+    );
+
     return (
-        <Stack gap="xl">
+        <div className="page-stack">
             <PageHeader
                 title="Filament library"
                 description="Every physical spool, its details, and its live balance."
                 actions={
                     <Button
-                        leftSection={<IconPlus size={17} />}
+                        leftSection={<IconPlus size={18} />}
                         onClick={openCreate}
                     >
                         Add spool
                     </Button>
                 }
             />
-            <Group className="catalog-filters" align="flex-end" gap="sm">
+
+            <div className="filter-panel catalog-filters">
                 <TextInput
                     className="filter-search"
                     label="Search"
                     placeholder="Name, brand, or material"
-                    leftSection={<IconSearch size={16} />}
+                    leftSection={<IconSearch size={17} />}
                     value={search}
                     onChange={(event) => setSearch(event.currentTarget.value)}
                 />
                 <Select
+                    className="filter-select"
                     label="Material"
                     placeholder="All materials"
                     clearable
@@ -114,24 +117,53 @@ export function FilamentsPage() {
                     value={material}
                     onChange={setMaterial}
                 />
-                <SegmentedControl
-                    value={status}
-                    onChange={setStatus}
-                    data={[
-                        { label: "Active", value: "active" },
-                        { label: "Archived", value: "archived" },
-                        { label: "All", value: "all" },
-                    ]}
-                />
-            </Group>
+                <div className="filter-status">
+                    <span className="filter-label">Status</span>
+                    <SegmentedControl
+                        value={status}
+                        onChange={setStatus}
+                        data={[
+                            { label: "Active", value: "active" },
+                            { label: "Archived", value: "archived" },
+                            { label: "All", value: "all" },
+                        ]}
+                    />
+                </div>
+            </div>
+
+            {!loading && spools.length > 0 ? (
+                <div className="results-line">
+                    <p>
+                        Showing <strong>{filtered.length}</strong>{" "}
+                        {filtered.length === 1 ? "spool" : "spools"}
+                        {status !== "all"
+                            ? ` · ${status === "active" ? "Active" : "Archived"}`
+                            : " · All statuses"}
+                    </p>
+                    {hasFilters ? (
+                        <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => {
+                                setSearch("");
+                                setMaterial(null);
+                                setStatus("active");
+                            }}
+                        >
+                            Reset filters
+                        </button>
+                    ) : null}
+                </div>
+            ) : null}
+
             {loading ? (
-                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
+                <div className="spool-grid">
                     {Array.from({ length: 6 }, (_, index) => (
-                        <Skeleton key={index} height={190} radius="lg" />
+                        <Skeleton key={index} height={260} radius={26} />
                     ))}
-                </SimpleGrid>
+                </div>
             ) : filtered.length ? (
-                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
+                <div className="spool-grid">
                     {filtered.map((spool) => (
                         <SpoolCard
                             key={spool.id}
@@ -142,7 +174,7 @@ export function FilamentsPage() {
                             onOpen={() => navigate(`/filaments/${spool.id}`)}
                         />
                     ))}
-                </SimpleGrid>
+                </div>
             ) : (
                 <EmptyState
                     title={
@@ -152,13 +184,27 @@ export function FilamentsPage() {
                     }
                     description={
                         spools.length
-                            ? "Try changing the search or filters."
+                            ? "Try changing the search or filters to find what you’re looking for."
                             : "Add a physical spool to start tracking your filament."
                     }
                     actionLabel={
-                        !spools.length ? "Add filament spool" : undefined
+                        !spools.length
+                            ? "Add filament spool"
+                            : hasFilters
+                              ? "Reset filters"
+                              : undefined
                     }
-                    onAction={!spools.length ? openCreate : undefined}
+                    onAction={
+                        !spools.length
+                            ? openCreate
+                            : hasFilters
+                              ? () => {
+                                    setSearch("");
+                                    setMaterial(null);
+                                    setStatus("active");
+                                }
+                              : undefined
+                    }
                 />
             )}
             <SpoolFormModal
@@ -166,6 +212,6 @@ export function FilamentsPage() {
                 onClose={modal.close}
                 spool={editing}
             />
-        </Stack>
+        </div>
     );
 }

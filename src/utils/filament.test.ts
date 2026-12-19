@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { AdjustmentRecord, PrintRecord, Spool } from "../types";
 import {
     calculateBalance,
+    formatStockPercent,
     getEstimatedPrintCost,
     getLedgerEntries,
     getPrintTotal,
+    getProgressValue,
+    getStockPercent,
 } from "./filament";
 
 const spool: Spool = {
@@ -130,5 +133,23 @@ describe("filament calculations", () => {
                 [],
             ),
         ).toBe(-20);
+    });
+
+    it("keeps the true stock percentage while clamping the gauge fill", () => {
+        expect(getStockPercent(1250, 1000)).toBe(125);
+        expect(getStockPercent(871.6, 750)).toBeCloseTo(116.213333, 5);
+        expect(getStockPercent(-125, 500)).toBe(-25);
+        expect(getStockPercent(100, 0)).toBe(0);
+        expect(getProgressValue(1250, 1000)).toBe(100);
+        expect(getProgressValue(-125, 500)).toBe(0);
+    });
+
+    it("formats small fractions and balances outside 0–100% honestly", () => {
+        expect(formatStockPercent(0)).toBe("0%");
+        expect(formatStockPercent(0.4)).toBe("<1%");
+        expect(formatStockPercent(-0.4)).toBe("−<1%");
+        expect(formatStockPercent(116.213)).toBe("116%");
+        expect(formatStockPercent(166.667)).toBe("167%");
+        expect(formatStockPercent(-25)).toBe("−25%");
     });
 });

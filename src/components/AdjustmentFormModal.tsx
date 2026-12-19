@@ -99,18 +99,20 @@ export function AdjustmentFormModal({
     }, [opened, record?.id, initialSpoolId]);
 
     const selectedSpool = spools.find(({ id }) => id === form.values.spoolId);
-    const candidate: AdjustmentRecord | undefined = selectedSpool
-        ? {
-              id: record?.id ?? "preview",
-              spoolId: selectedSpool.id,
-              kind: form.values.kind,
-              amountG: Number(form.values.amountG) || 0,
-              reason: form.values.reason,
-              adjustedAt: dayjs(form.values.adjustedAt).toISOString(),
-              createdAt: record?.createdAt ?? new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-          }
-        : undefined;
+    const enteredDate = dayjs(form.values.adjustedAt);
+    const candidate: AdjustmentRecord | undefined =
+        selectedSpool && enteredDate.isValid()
+            ? {
+                  id: record?.id ?? "preview",
+                  spoolId: selectedSpool.id,
+                  kind: form.values.kind,
+                  amountG: Number(form.values.amountG) || 0,
+                  reason: form.values.reason,
+                  adjustedAt: enteredDate.toISOString(),
+                  createdAt: record?.createdAt ?? new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+              }
+            : undefined;
     const projectedBalance =
         selectedSpool && candidate
             ? calculateBalance(

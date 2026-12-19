@@ -64,4 +64,37 @@ describe("QuickPrintSection", () => {
             });
         });
     });
+
+    it("explains how to continue when every spool is archived", () => {
+        render(
+            <MantineProvider>
+                <ModalsProvider>
+                    <QuickPrintSection
+                        spools={[
+                            {
+                                ...spool,
+                                archivedAt: "2026-08-01T10:00:00.000Z",
+                            },
+                        ]}
+                        prints={[]}
+                        adjustments={[]}
+                        onAddSpool={() => undefined}
+                    />
+                </ModalsProvider>
+            </MantineProvider>,
+        );
+
+        expect(
+            screen.getByRole("heading", { name: /all spools are archived/i }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(/restore an archived spool or add a new one/i),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole("combobox", { name: /filament spool/i }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.getByRole("button", { name: /add spool/i }),
+        ).toBeInTheDocument();
+    });
 });

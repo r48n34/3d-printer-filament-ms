@@ -98,18 +98,20 @@ export function PrintFormModal({
     }, [opened, record?.id, initialSpoolId]);
 
     const selectedSpool = spools.find(({ id }) => id === form.values.spoolId);
-    const candidate: PrintRecord | undefined = selectedSpool
-        ? {
-              id: record?.id ?? "preview",
-              spoolId: selectedSpool.id,
-              projectName: form.values.projectName,
-              quantity: Number(form.values.quantity) || 0,
-              gramsPerItem: Number(form.values.gramsPerItem) || 0,
-              printedAt: dayjs(form.values.printedAt).toISOString(),
-              createdAt: record?.createdAt ?? new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-          }
-        : undefined;
+    const enteredDate = dayjs(form.values.printedAt);
+    const candidate: PrintRecord | undefined =
+        selectedSpool && enteredDate.isValid()
+            ? {
+                  id: record?.id ?? "preview",
+                  spoolId: selectedSpool.id,
+                  projectName: form.values.projectName,
+                  quantity: Number(form.values.quantity) || 0,
+                  gramsPerItem: Number(form.values.gramsPerItem) || 0,
+                  printedAt: enteredDate.toISOString(),
+                  createdAt: record?.createdAt ?? new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+              }
+            : undefined;
     const projectedBalance =
         selectedSpool && candidate
             ? calculateBalance(

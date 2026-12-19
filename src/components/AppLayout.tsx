@@ -1,20 +1,14 @@
 import {
-    AppShell,
-    Box,
-    Group,
-    NavLink as MantineNavLink,
-    Stack,
-    Text,
-    ThemeIcon,
-    Title,
-} from "@mantine/core";
-import {
     IconDatabase,
     IconDisc,
     IconGauge,
     IconHistory,
+    IconShieldLock,
 } from "@tabler/icons-react";
+import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+
+import { BrandMark } from "./BrandMark";
 
 const LINKS = [
     { to: "/", label: "Overview", icon: IconGauge },
@@ -24,113 +18,117 @@ const LINKS = [
 
 export function AppLayout() {
     const location = useLocation();
+    const isActive = (to: string) =>
+        to === "/"
+            ? location.pathname === "/"
+            : location.pathname.startsWith(to);
+
+    useEffect(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }, [location.pathname]);
 
     return (
-        <>
-            <AppShell
-                header={{ height: 56 }}
-                navbar={{
-                    width: 256,
-                    breakpoint: "sm",
-                    collapsed: { mobile: true },
-                }}
-                padding={{ base: "md", sm: "xl" }}
-            >
-                <AppShell.Header
-                    className="app-header"
-                    style={{
-                        backdropFilter: "blur(8px)",
-                        backgroundColor: "rgba(0,0,0,0)",
-                    }}
-                >
-                    <Group
-                        h="100%"
-                        px={{ base: "md", sm: "xl" }}
-                        justify="space-between"
-                    >
-                        <Group gap="sm">
-                            <ThemeIcon size={26} radius="md" color="copper">
-                                <IconDisc size={18} />
-                            </ThemeIcon>
-                            <div>
-                                <Title order={3} fz={18} lh={1}>
-                                    Spoolbook
-                                </Title>
-                                <Text
-                                    className="app-brand-subtitle"
-                                    size="xs"
-                                    c="dimmed"
-                                    mt={3}
+        <div className="app-frame">
+            <aside className="sidebar">
+                <div className="sidebar-orbit" aria-hidden="true" />
+                <NavLink to="/" className="brand" aria-label="Spoolbook home">
+                    <BrandMark />
+                    <span className="brand-copy">
+                        <span className="brand-name">Spoolbook</span>
+                        <span className="brand-sub">Filament ledger</span>
+                    </span>
+                </NavLink>
+
+                <nav className="sidebar-nav" aria-label="Primary navigation">
+                    <p className="nav-label">Workspace</p>
+                    <div className="nav-list">
+                        {LINKS.map(({ to, label, icon: Icon }) => {
+                            const active = isActive(to);
+                            return (
+                                <NavLink
+                                    key={to}
+                                    to={to}
+                                    end={to === "/"}
+                                    className={`side-link${active ? " is-active" : ""}`}
+                                    aria-current={active ? "page" : undefined}
                                 >
-                                    Filament ledger
-                                </Text>
-                            </div>
-                        </Group>
-                        <Text size="xs" c="dimmed" visibleFrom="sm">
-                            Stored locally in this browser
-                        </Text>
-                    </Group>
-                </AppShell.Header>
-
-                <AppShell.Navbar p="md" className="app-navbar">
-                    <AppShell.Section grow>
-                        <Stack gap={4}>
-                            <Text
-                                size="xs"
-                                tt="uppercase"
-                                fw={700}
-                                c="dimmed"
-                                lts={0.8}
-                                px="sm"
-                                mb="xs"
-                            >
-                                Workshop
-                            </Text>
-                            {LINKS.map(({ to, label, icon: Icon }) => {
-                                const active = to === "/"
-                                    ? location.pathname === "/"
-                                    : location.pathname.startsWith(to);
-                                return (
-                                    <MantineNavLink
-                                        key={to}
-                                        component={NavLink}
-                                        to={to}
-                                        label={label}
-                                        leftSection={<Icon size={19} />}
-                                        active={active}
+                                    <Icon
+                                        size={20}
+                                        stroke={active ? 2.2 : 1.7}
                                     />
-                                );
-                            })}
-                        </Stack>
-                    </AppShell.Section>
+                                    <span>{label}</span>
+                                    {active ? (
+                                        <span
+                                            className="nav-active-dot"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                </NavLink>
+                            );
+                        })}
+                    </div>
+                </nav>
 
-                    <AppShell.Section>
-                        <MantineNavLink
-                            component={NavLink}
-                            to={"/data"}
-                            label={"Data & backup"}
-                            leftSection={<IconDatabase size={19} />}
+                <div className="sidebar-bottom">
+                    <NavLink
+                        to="/data"
+                        className={`side-link${isActive("/data") ? " is-active" : ""}`}
+                        aria-current={isActive("/data") ? "page" : undefined}
+                    >
+                        <IconDatabase
+                            size={20}
+                            stroke={isActive("/data") ? 2.2 : 1.7}
                         />
-                    </AppShell.Section>
-                </AppShell.Navbar>
+                        <span>Data &amp; backup</span>
+                        {isActive("/data") ? (
+                            <span
+                                className="nav-active-dot"
+                                aria-hidden="true"
+                            />
+                        ) : null}
+                    </NavLink>
+                    <div className="local-card">
+                        <span className="local-card-icon" aria-hidden="true">
+                            <IconShieldLock size={18} />
+                        </span>
+                        <span className="local-card-copy">
+                            <strong>Stored on this device</strong>
+                            <p>
+                                Private by default. Nothing leaves this browser.
+                            </p>
+                            <span className="local-card-status">
+                                <span aria-hidden="true" />
+                                Local only
+                            </span>
+                        </span>
+                    </div>
+                </div>
+            </aside>
 
-                <AppShell.Main>
-                    <Box maw={1440} mx="auto">
-                        <Outlet />
-                    </Box>
-                </AppShell.Main>
-            </AppShell>
+            <header className="mobile-topbar">
+                <NavLink
+                    to="/"
+                    className="mobile-brand"
+                    aria-label="Spoolbook home"
+                >
+                    <BrandMark size="small" />
+                    <span>Spoolbook</span>
+                </NavLink>
+                <span className="mobile-local">
+                    <span aria-hidden="true" />
+                    On this device
+                </span>
+            </header>
 
-            <Box
-                component="nav"
-                className="mobile-tabbar"
-                hiddenFrom="sm"
-                aria-label="Main navigation"
-            >
+            <main className="main-shell">
+                <div className="main-inner">
+                    <Outlet />
+                </div>
+            </main>
+
+            <nav className="mobile-dock" aria-label="Main navigation">
                 {LINKS.map(({ to, label, icon: Icon }) => {
-                    const active = to === "/"
-                        ? location.pathname === "/"
-                        : location.pathname.startsWith(to);
+                    const active = isActive(to);
                     return (
                         <NavLink
                             key={to}
@@ -138,15 +136,26 @@ export function AppLayout() {
                             end={to === "/"}
                             className="mobile-tab"
                             data-active={active || undefined}
+                            aria-current={active ? "page" : undefined}
                         >
-                            <Icon size={20} stroke={active ? 2.4 : 1.8} />
-                            <span>
-                                {label === "Data & backup" ? "Data" : label}
-                            </span>
+                            <Icon size={21} stroke={active ? 2.3 : 1.8} />
+                            <span>{label}</span>
                         </NavLink>
                     );
                 })}
-            </Box>
-        </>
+                <NavLink
+                    to="/data"
+                    className="mobile-tab"
+                    data-active={isActive("/data") || undefined}
+                    aria-current={isActive("/data") ? "page" : undefined}
+                >
+                    <IconDatabase
+                        size={21}
+                        stroke={isActive("/data") ? 2.3 : 1.8}
+                    />
+                    <span>Data</span>
+                </NavLink>
+            </nav>
+        </div>
     );
 }

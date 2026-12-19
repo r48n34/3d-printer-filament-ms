@@ -1,4 +1,4 @@
-const CACHE_NAME = "spoolbook-v1";
+const CACHE_NAME = "spoolbook-v2";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/spoolbook-icon.svg"];
 
 self.addEventListener("install", (event) => {

@@ -11,6 +11,8 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 
 import "./index.css";
+import "./App.css";
+import "./detail-history.css";
 import { registerServiceWorker } from "./pwa";
 
 const theme = createTheme({
@@ -18,35 +20,35 @@ const theme = createTheme({
     primaryShade: 7,
     colors: {
         copper: [
-            "#fff4ed",
-            "#ffe5d4",
-            "#ffc7a8",
-            "#fda576",
-            "#f58649",
-            "#e86f2e",
-            "#d65e22",
-            "#b6491b",
-            "#923b1c",
-            "#76331b",
+            "#eff6ef",
+            "#e1eee2",
+            "#c6dfca",
+            "#a4cdae",
+            "#7bb490",
+            "#559a77",
+            "#327e60",
+            "#21664d",
+            "#174f3c",
+            "#123e30",
         ],
     },
     defaultRadius: "md",
     fontFamily:
-        'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        '"Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     headings: {
         fontFamily:
-            'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-        fontWeight: "750",
+            '"Bricolage Grotesque", "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif',
+        fontWeight: "650",
     },
     components: {
         Button: { defaultProps: { radius: "md" } },
-        Card: { defaultProps: { shadow: "xs" } },
         Modal: {
             defaultProps: {
-                radius: "lg",
-                overlayProps: { backgroundOpacity: 0.4, blur: 2 },
+                radius: "24px",
+                overlayProps: { backgroundOpacity: 0.55, blur: 3 },
             },
         },
+        Notifications: { defaultProps: { radius: "md" } },
     },
 });
 

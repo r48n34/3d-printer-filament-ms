@@ -1,21 +1,19 @@
 import {
     Alert,
     Button,
-    Grid,
-    Group,
     NumberInput,
-    Paper,
     Select,
-    Stack,
     Text,
     TextInput,
-    ThemeIcon,
-    Title,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
-import { IconAlertTriangle, IconPlus, IconPrinter } from "@tabler/icons-react";
+import {
+    IconAlertTriangle,
+    IconArrowUpRight,
+    IconDisc,
+} from "@tabler/icons-react";
 import { useEffect } from "react";
 
 import { savePrintRecord } from "../services/printRecords";
@@ -73,13 +71,18 @@ export function QuickPrintSection({
         },
     });
 
+    const activeSpoolIds = activeSpools.map(({ id }) => id).join("|");
+
     useEffect(() => {
-        if (!form.values.spoolId && activeSpools[0]) {
-            form.setFieldValue("spoolId", activeSpools[0].id);
+        const selectedIsActive = activeSpools.some(
+            ({ id }) => id === form.values.spoolId,
+        );
+        if (!selectedIsActive) {
+            form.setFieldValue("spoolId", activeSpools[0]?.id ?? "");
         }
-        // Select the first available spool only when the inventory changes.
+        // Reset only when a selected spool leaves the active inventory.
         // oxlint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeSpools[0]?.id]);
+    }, [activeSpoolIds]);
 
     const total = getPrintTotal({
         quantity: Number(form.values.quantity) || 0,
@@ -162,153 +165,137 @@ export function QuickPrintSection({
     });
 
     return (
-        <Paper
+        <section
             className="quick-print-section"
-            radius="xl"
-            p={{ base: "lg", sm: "xl" }}
+            aria-labelledby="quick-print-title"
         >
-            <Stack gap="lg">
-                <Group
-                    className="quick-print-heading"
-                    justify="space-between"
-                    align="flex-start"
-                >
-                    <Group gap="md" wrap="nowrap">
-                        <ThemeIcon size={44} radius="lg" color="copper">
-                            <IconPrinter size={23} />
-                        </ThemeIcon>
-                        <div className="quick-print-copy">
-                            <Title order={2}>Log a print</Title>
-                            <Text size="sm" c="dimmed" mt={3}>
-                                Log a completed print and update the spool
-                                balance instantly.
-                            </Text>
+            <div className="quick-print-heading">
+                <div className="quick-print-copy">
+                    <h2 id="quick-print-title">Log a print</h2>
+                    <p>Record what you finished. We will update the spool balance.</p>
+                </div>
+            </div>
+
+            {activeSpools.length ? (
+                <form className="quick-print-form" onSubmit={submit} noValidate>
+                    <Select
+                        className="quick-field quick-field--spool"
+                        label="Filament spool"
+                        placeholder="Choose a spool"
+                        data={activeSpools.map((spool) => {
+                            const balance = getSpoolBalance(
+                                spool,
+                                prints,
+                                adjustments,
+                            );
+                            return {
+                                value: spool.id,
+                                label: `${spool.name} · ${balance < 0 ? `${formatGrams(balance)} (below zero)` : `${formatGrams(balance)} left`}`,
+                            };
+                        })}
+                        searchable
+                        withAsterisk
+                        leftSection={<IconDisc size={16} />}
+                        {...form.getInputProps("spoolId")}
+                    />
+                    <TextInput
+                        className="quick-field quick-field--project"
+                        label="What did you print?"
+                        placeholder="e.g. Desk organizer"
+                        withAsterisk
+                        {...form.getInputProps("projectName")}
+                    />
+                    <NumberInput
+                        className="quick-field quick-field--number"
+                        label="Quantity"
+                        min={1}
+                        step={1}
+                        allowDecimal={false}
+                        withAsterisk
+                        {...form.getInputProps("quantity")}
+                    />
+                    <NumberInput
+                        className="quick-field quick-field--number"
+                        label="Grams each"
+                        suffix=" g"
+                        min={0.01}
+                        decimalScale={2}
+                        withAsterisk
+                        {...form.getInputProps("gramsPerItem")}
+                    />
+                    <div className="quick-total" aria-live="polite">
+                        <div>
+                            <span>Material used</span>
+                            <strong>{formatGrams(total)}</strong>
                         </div>
-                    </Group>
-                    {total > 0 ? (
-                        <div className="quick-total">
-                            <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-                                Total used
-                            </Text>
-                            <Text fw={800} fz="lg">
-                                {formatGrams(total)}
-                            </Text>
-                            <Text
-                                size="xs"
-                                c="dimmed"
-                                fw={700}
-                                tt="uppercase"
-                                mt={6}
-                            >
-                                Est. material cost
-                            </Text>
-                            <Text fw={800} fz="lg">
+                        <div>
+                            <span>Estimated cost</span>
+                            <strong>
                                 {estimatedCost !== undefined
                                     ? formatMoney(
                                           estimatedCost,
                                           selectedSpool?.purchaseCurrency,
                                       )
                                     : "Not priced"}
-                            </Text>
+                            </strong>
                         </div>
+                    </div>
+                    {projectedBalance < 0 && total > 0 ? (
+                        <Alert
+                            className="quick-print-alert"
+                            color="red"
+                            variant="light"
+                            icon={<IconAlertTriangle size={17} />}
+                        >
+                            This would leave {selectedSpool?.name} at{" "}
+                            {formatGrams(projectedBalance)}.
+                        </Alert>
                     ) : null}
-                </Group>
-
-                {activeSpools.length ? (
-                    <form onSubmit={submit}>
-                        <Grid align="flex-end" gap="sm">
-                            <Grid.Col span={{ base: 12, md: 3 }}>
-                                <Select
-                                    label="Filament spool"
-                                    placeholder="Choose a spool"
-                                    data={activeSpools.map((spool) => ({
-                                        value: spool.id,
-                                        label: spool.name,
-                                    }))}
-                                    searchable
-                                    withAsterisk
-                                    {...form.getInputProps("spoolId")}
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
-                                <TextInput
-                                    label="What did you print?"
-                                    placeholder="e.g. Apple model"
-                                    withAsterisk
-                                    {...form.getInputProps("projectName")}
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 6, sm: 3, md: 1.5 }}>
-                                <NumberInput
-                                    label="Quantity"
-                                    min={1}
-                                    step={1}
-                                    allowDecimal={false}
-                                    withAsterisk
-                                    {...form.getInputProps("quantity")}
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 6, sm: 3, md: 1.5 }}>
-                                <NumberInput
-                                    label="Grams each"
-                                    suffix=" g"
-                                    min={0.01}
-                                    decimalScale={2}
-                                    withAsterisk
-                                    {...form.getInputProps("gramsPerItem")}
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 12, md: 2 }}>
-                                <Button
-                                    type="submit"
-                                    fullWidth
-                                    leftSection={<IconPlus size={17} />}
-                                >
-                                    Add history
-                                </Button>
-                            </Grid.Col>
-                        </Grid>
-                        {projectedBalance < 0 && total > 0 ? (
-                            <Alert
-                                color="red"
-                                variant="light"
-                                mt="md"
-                                icon={<IconAlertTriangle size={17} />}
-                            >
-                                This would leave {selectedSpool?.name} at{" "}
-                                {formatGrams(projectedBalance)}.
-                            </Alert>
-                        ) : null}
-                        <Text size="xs" c="dimmed" mt="sm">
+                    <div className="quick-print-actions">
+                        <p className="quick-print-hint">
                             {selectedSpool?.purchasePrice === undefined
-                                ? `Add a purchase price to ${selectedSpool?.name ?? "this spool"} to estimate material cost. `
-                                : "Cost is estimated from the spool purchase price and starting weight. "}
-                            Saved with the current date and time; you can add
-                            notes or correct it from History.
-                        </Text>
-                    </form>
-                ) : (
-                    <Alert
-                        color="copper"
-                        variant="white"
-                        title="Add a spool first"
+                                ? "Add a purchase price to estimate material cost."
+                                : "Estimated from the spool purchase price. You can edit this entry in History."}
+                        </p>
+                        <button className="quick-submit" type="submit">
+                            Add history
+                            <IconArrowUpRight size={17} />
+                        </button>
+                    </div>
+                </form>
+            ) : (
+                <div className="quick-print-empty">
+                    <h3>
+                        {spools.length
+                            ? "All spools are archived"
+                            : "Nothing to deduct yet"}
+                    </h3>
+                    <p>
+                        {spools.length
+                            ? "Restore an archived spool or add a new one to log a print."
+                            : "Add a spool to your shelf first, then come back to log your first print."}
+                    </p>
+                    <Button
+                        variant="filled"
+                        onClick={onAddSpool}
+                        leftSection={<IconDisc size={17} />}
                     >
-                        <Group justify="space-between" gap="md">
-                            <Text size="sm">
-                                Printing history needs a filament spool to
-                                deduct from.
-                            </Text>
-                            <Button
-                                size="xs"
-                                variant="light"
-                                onClick={onAddSpool}
-                            >
-                                Add spool
-                            </Button>
-                        </Group>
-                    </Alert>
-                )}
-            </Stack>
-        </Paper>
+                        Add spool
+                    </Button>
+                </div>
+            )}
+        </section>
+    );
+}
+
+function getSpoolBalance(
+    spool: Spool,
+    prints: PrintRecord[],
+    adjustments: AdjustmentRecord[],
+) {
+    return calculateBalance(
+        spool,
+        prints.filter((record) => record.spoolId === spool.id),
+        adjustments.filter((record) => record.spoolId === spool.id),
     );
 }

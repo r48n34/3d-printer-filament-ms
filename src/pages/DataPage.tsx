@@ -1,22 +1,8 @@
-import {
-    Alert,
-    Badge,
-    Button,
-    Card,
-    FileButton,
-    Group,
-    List,
-    Paper,
-    SimpleGrid,
-    Stack,
-    Text,
-    ThemeIcon,
-    Title,
-} from "@mantine/core";
+import { Alert, Button, FileButton } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import {
-    IconDatabase,
+    IconCheck,
     IconDownload,
     IconFileCheck,
     IconInfoCircle,
@@ -72,20 +58,20 @@ export function DataPage() {
         modals.openConfirmModal({
             title: "Replace all local data?",
             children: (
-                <Stack gap="xs">
-                    <Text size="sm">
+                <div className="confirm-copy">
+                    <p>
                         This will replace the current {spools.length} spools and
                         all related history with the contents of{" "}
                         <strong>{fileName}</strong>.
-                    </Text>
+                    </p>
                     <Alert color="orange" icon={<IconInfoCircle size={17} />}>
                         Download a backup first if you may need the current data
                         again.
                     </Alert>
-                </Stack>
+                </div>
             ),
             labels: { confirm: "Replace and restore", cancel: "Cancel" },
-            confirmProps: { color: "orange" },
+            confirmProps: { color: "red" },
             onConfirm: async () => {
                 try {
                     await replaceWithBackup(preview);
@@ -109,89 +95,93 @@ export function DataPage() {
     };
 
     return (
-        <Stack gap="xl">
+        <div className="page-stack data-page">
             <PageHeader
                 title="Your local data"
                 description="Back up or restore the complete workshop ledger."
             />
 
-            <Alert
-                variant="light"
-                color="copper"
-                icon={<IconLock size={20} />}
-                title="Private by design"
-            >
-                Spoolbook stores its data in IndexedDB inside this browser.
-                Nothing is uploaded, but clearing browser storage can remove
-                it—download backups regularly.
-            </Alert>
+            <section className="privacy-banner" aria-labelledby="privacy-title">
+                <div className="privacy-pattern" aria-hidden="true" />
+                <span className="privacy-icon" aria-hidden="true">
+                    <IconLock size={23} />
+                </span>
+                <div className="privacy-copy">
+                    <h2 id="privacy-title">Private by design</h2>
+                    <p>
+                        Spoolbook stores its data in IndexedDB inside this
+                        browser. Nothing is uploaded, but clearing browser
+                        storage can remove it — download backups regularly.
+                    </p>
+                </div>
+                <span className="privacy-status">
+                    <span aria-hidden="true" />
+                    Local only
+                </span>
+            </section>
 
-            <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                <CountCard label="Spools" value={spools.length} />
-                <CountCard label="Print records" value={prints.length} />
-                <CountCard label="Adjustments" value={adjustments.length} />
-            </SimpleGrid>
+            <section className="ledger-counts" aria-label="Ledger totals">
+                <CountItem label="Spools" value={spools.length} />
+                <CountItem label="Print records" value={prints.length} />
+                <CountItem label="Adjustments" value={adjustments.length} />
+            </section>
 
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-                <Card withBorder radius="lg" p="xl">
-                    <Stack gap="md" h="100%">
-                        <ThemeIcon
-                            size={44}
-                            radius="md"
-                            variant="light"
-                            color="copper"
-                        >
+            <div className="data-actions">
+                <section className="backup-card backup-card--download">
+                    <div className="backup-card-head">
+                        <span className="backup-icon" aria-hidden="true">
                             <IconDownload size={23} />
-                        </ThemeIcon>
-                        <div>
-                            <Title order={2}>Download a backup</Title>
-                            <Text c="dimmed" size="sm" mt={5}>
-                                Exports spools, prints, and adjustments as one
-                                versioned JSON file.
-                            </Text>
-                        </div>
-                        <List size="sm" c="dimmed" spacing="xs">
-                            <List.Item>
-                                Includes archived spools and full history
-                            </List.Item>
-                            <List.Item>
-                                Readable only after explicit restore
-                                confirmation
-                            </List.Item>
-                        </List>
-                        <Button
-                            mt="auto"
-                            leftSection={<IconDownload size={17} />}
-                            onClick={() => void exportData()}
-                        >
-                            Download JSON backup
-                        </Button>
-                    </Stack>
-                </Card>
+                        </span>
+                        <span className="backup-format">JSON export</span>
+                    </div>
+                    <div className="backup-copy">
+                        <h2>Download a backup</h2>
+                        <p>
+                            Export spools, prints, and adjustments as one
+                            versioned JSON file.
+                        </p>
+                    </div>
+                    <ul className="backup-features">
+                        <li>
+                            <IconCheck size={15} aria-hidden="true" />
+                            Includes archived spools and full history
+                        </li>
+                        <li>
+                            <IconCheck size={15} aria-hidden="true" />
+                            Readable only after explicit restore confirmation
+                        </li>
+                    </ul>
+                    <Button
+                        className="backup-download-button"
+                        leftSection={<IconDownload size={17} />}
+                        onClick={() => void exportData()}
+                    >
+                        Download JSON backup
+                    </Button>
+                </section>
 
-                <Card withBorder radius="lg" p="xl">
-                    <Stack gap="md">
-                        <ThemeIcon
-                            size={44}
-                            radius="md"
-                            variant="light"
-                            color="blue"
-                        >
+                <section className="backup-card backup-card--restore">
+                    <div className="backup-card-head">
+                        <span className="backup-icon" aria-hidden="true">
                             <IconUpload size={23} />
-                        </ThemeIcon>
-                        <div>
-                            <Title order={2}>Restore from backup</Title>
-                            <Text c="dimmed" size="sm" mt={5}>
-                                Select a Spoolbook JSON file. It is validated
-                                before anything changes.
-                            </Text>
-                        </div>
+                        </span>
+                        <span className="backup-format">From a backup</span>
+                    </div>
+                    <div className="backup-copy">
+                        <h2>Restore from backup</h2>
+                        <p>
+                            Select a Spoolbook JSON file. It is validated before
+                            anything changes.
+                        </p>
+                    </div>
+                    <div className="restore-controls">
                         <FileButton
                             onChange={(file) => void selectFile(file)}
                             accept="application/json,.json"
                         >
                             {(props) => (
                                 <Button
+                                    className="backup-file-button"
                                     variant="default"
                                     leftSection={<IconUpload size={17} />}
                                     {...props}
@@ -200,72 +190,50 @@ export function DataPage() {
                                 </Button>
                             )}
                         </FileButton>
-                        {preview ? (
-                            <Paper
-                                withBorder
-                                radius="md"
-                                p="md"
-                                bg="var(--mantine-color-blue-light)"
+                        <span className="file-type-hint">.json files only</span>
+                    </div>
+                    {preview ? (
+                        <div className="backup-preview">
+                            <span
+                                className="backup-preview-icon"
+                                aria-hidden="true"
                             >
-                                <Group wrap="nowrap" align="flex-start">
-                                    <IconFileCheck
-                                        size={22}
-                                        color="var(--mantine-color-blue-7)"
-                                    />
-                                    <div>
-                                        <Text fw={700} size="sm">
-                                            {fileName}
-                                        </Text>
-                                        <Text size="xs" c="dimmed" mt={3}>
-                                            {preview.spools.length} spools ·{" "}
-                                            {preview.prints.length} prints ·{" "}
-                                            {preview.adjustments.length}{" "}
-                                            adjustments
-                                        </Text>
-                                        <Text size="xs" c="dimmed">
-                                            Exported{" "}
-                                            {formatDateTime(preview.exportedAt)}
-                                        </Text>
-                                    </div>
-                                </Group>
-                            </Paper>
-                        ) : null}
-                        <Button
-                            color="orange"
-                            disabled={!preview}
-                            onClick={restore}
-                        >
-                            Preview complete — restore data
-                        </Button>
-                    </Stack>
-                </Card>
-            </SimpleGrid>
-        </Stack>
+                                <IconFileCheck size={21} />
+                            </span>
+                            <div className="backup-preview-copy">
+                                <strong>{fileName}</strong>
+                                <span>
+                                    {preview.spools.length} spools ·{" "}
+                                    {preview.prints.length} prints ·{" "}
+                                    {preview.adjustments.length} adjustments
+                                </span>
+                                <span>
+                                    Exported{" "}
+                                    {formatDateTime(preview.exportedAt)}
+                                </span>
+                            </div>
+                        </div>
+                    ) : null}
+                    <Button
+                        className="backup-restore-button"
+                        disabled={!preview}
+                        onClick={restore}
+                    >
+                        {preview
+                            ? "Preview complete — restore data"
+                            : "Select a file to preview"}
+                    </Button>
+                </section>
+            </div>
+        </div>
     );
 }
 
-function CountCard({ label, value }: { label: string; value: number }) {
+function CountItem({ label, value }: { label: string; value: number }) {
     return (
-        <Paper withBorder radius="lg" p="lg">
-            <Group justify="space-between">
-                <div>
-                    <Text
-                        size="xs"
-                        tt="uppercase"
-                        fw={700}
-                        c="dimmed"
-                        lts={0.7}
-                    >
-                        {label}
-                    </Text>
-                    <Text fz={28} fw={800}>
-                        {value}
-                    </Text>
-                </div>
-                <Badge variant="light" color="gray" size="lg">
-                    <IconDatabase size={15} />
-                </Badge>
-            </Group>
-        </Paper>
+        <div className="ledger-count">
+            <span className="ledger-count-label">{label}</span>
+            <strong>{value.toLocaleString()}</strong>
+        </div>
     );
 }

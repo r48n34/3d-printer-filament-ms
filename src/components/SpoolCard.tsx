@@ -1,19 +1,7 @@
-import {
-    ActionIcon,
-    Badge,
-    Card,
-    Group,
-    Menu,
-    Progress,
-    Stack,
-    Text,
-    ThemeIcon,
-    Tooltip,
-} from "@mantine/core";
+import { ActionIcon, Menu, Tooltip } from "@mantine/core";
 import {
     IconArchive,
-    IconChevronRight,
-    IconDisc,
+    IconArrowUpRight,
     IconDots,
     IconEdit,
     IconRestore,
@@ -21,7 +9,12 @@ import {
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 
 import type { Spool } from "../types";
-import { getMaterialName, getProgressValue } from "../utils/filament";
+import {
+    formatStockPercent,
+    getMaterialName,
+    getProgressValue,
+    getStockPercent,
+} from "../utils/filament";
 import { formatGrams } from "../utils/format";
 
 interface SpoolCardProps {
@@ -32,6 +25,20 @@ interface SpoolCardProps {
     onOpen?: () => void;
 }
 
+function getBalanceStatus(balance: number, progress: number) {
+    if (balance < 0)
+        return {
+            label: "Below zero",
+            tone: "danger",
+        };
+    if (progress < 20)
+        return {
+            label: "Running low",
+            tone: "warning",
+        };
+    return { label: "In stock", tone: "healthy" };
+}
+
 export function SpoolCard({
     spool,
     balance,
@@ -40,18 +47,24 @@ export function SpoolCard({
     onOpen,
 }: SpoolCardProps) {
     const progress = getProgressValue(balance, spool.initialWeightG);
-    const color = balance < 0 ? "red" : progress < 20 ? "orange" : "copper";
+    const balancePercent = getStockPercent(balance, spool.initialWeightG);
+    const percentLabel = formatStockPercent(balancePercent);
+    const isAboveStart = balance > spool.initialWeightG;
+    const status = getBalanceStatus(balance, progress);
+    const balanceParts = formatGrams(balance).split(" ");
+    const unit = balanceParts.pop();
+    const amount = balanceParts.join(" ");
+    const meta = [getMaterialName(spool), spool.brand]
+        .filter(Boolean)
+        .join(" · ");
 
     return (
-        <Card
-            withBorder
-            radius="lg"
-            padding="lg"
-            className={`spool-card${onOpen ? " spool-card-clickable" : ""}`}
+        <article
+            className={`spool-card${onOpen ? " spool-card--interactive" : ""}`}
             role={onOpen ? "link" : undefined}
             tabIndex={onOpen ? 0 : undefined}
             aria-label={onOpen ? `View details for ${spool.name}` : undefined}
-            onClick={(event: ReactMouseEvent<HTMLDivElement>) => {
+            onClick={(event: ReactMouseEvent<HTMLElement>) => {
                 if (!onOpen) return;
                 if (
                     (event.target as HTMLElement).closest(
@@ -61,7 +74,7 @@ export function SpoolCard({
                     return;
                 onOpen();
             }}
-            onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+            onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
                 if (!onOpen || event.target !== event.currentTarget) return;
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
@@ -69,113 +82,110 @@ export function SpoolCard({
                 }
             }}
         >
-            <Stack gap="md">
-                <Group justify="space-between" align="flex-start" wrap="nowrap">
-                    <Group gap="sm" wrap="nowrap">
-                        <ThemeIcon
-                            size={42}
-                            radius="md"
-                            variant="light"
-                            color="copper"
-                            style={
-                                spool.color ? { color: spool.color } : undefined
-                            }
-                        >
-                            <IconDisc size={23} />
-                        </ThemeIcon>
-                        <div>
-                            <Text fw={700} lineClamp={1}>
-                                {spool.name}
-                            </Text>
-                            <Group gap={6} mt={3}>
-                                <Badge size="sm" variant="light" color="gray">
-                                    {getMaterialName(spool)}
-                                </Badge>
-                                {spool.archivedAt ? (
-                                    <Badge
-                                        size="sm"
-                                        variant="light"
-                                        color="gray"
-                                    >
-                                        Archived
-                                    </Badge>
-                                ) : null}
-                            </Group>
-                        </div>
-                    </Group>
-                    <Menu position="bottom-end" shadow="md">
-                        <Menu.Target>
-                            <Tooltip label="Spool actions">
-                                <ActionIcon
-                                    variant="subtle"
-                                    color="gray"
-                                    aria-label={`Actions for ${spool.name}`}
-                                >
-                                    <IconDots size={19} />
-                                </ActionIcon>
-                            </Tooltip>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                            <Menu.Item
-                                leftSection={<IconEdit size={16} />}
-                                onClick={(event) => {
-                                    event.stopPropagation();
-                                    onEdit();
-                                }}
-                            >
-                                Edit spool
-                            </Menu.Item>
-                            <Menu.Item
-                                leftSection={
-                                    spool.archivedAt ? (
-                                        <IconRestore size={16} />
-                                    ) : (
-                                        <IconArchive size={16} />
-                                    )
-                                }
-                                onClick={(event) => {
-                                    event.stopPropagation();
-                                    onArchive();
-                                }}
-                            >
-                                {spool.archivedAt
-                                    ? "Restore spool"
-                                    : "Archive spool"}
-                            </Menu.Item>
-                        </Menu.Dropdown>
-                    </Menu>
-                </Group>
-
-                <div>
-                    <Group justify="space-between" mb={7}>
-                        <Text size="sm" c="dimmed">
-                            Remaining
-                        </Text>
-                        <Text fw={700} c={balance < 0 ? "red" : undefined}>
-                            {formatGrams(balance)}
-                        </Text>
-                    </Group>
-                    <Progress
-                        value={progress}
-                        color={color}
-                        size="sm"
-                        radius="xl"
-                        aria-label={`${spool.name} remaining filament`}
+            <div className="spool-card-head">
+                <div className="spool-identity">
+                    <span
+                        className="spool-color"
+                        style={{ backgroundColor: spool.color ?? "#b9c8b8" }}
+                        aria-hidden="true"
                     />
-                    <Text size="xs" c="dimmed" mt={7}>
-                        Started with {formatGrams(spool.initialWeightG)}
-                        {spool.brand ? ` · ${spool.brand}` : ""}
-                    </Text>
+                    <div className="spool-identity-copy">
+                        <h3>{spool.name}</h3>
+                        <p>{meta}</p>
+                    </div>
                 </div>
+                <Menu position="bottom-end" shadow="md" width={190}>
+                    <Menu.Target>
+                        <Tooltip label="Spool actions">
+                            <ActionIcon
+                                variant="subtle"
+                                color="gray"
+                                className="card-menu-button"
+                                aria-label={`Actions for ${spool.name}`}
+                            >
+                                <IconDots size={19} />
+                            </ActionIcon>
+                        </Tooltip>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                        <Menu.Item
+                            leftSection={<IconEdit size={16} />}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onEdit();
+                            }}
+                        >
+                            Edit spool
+                        </Menu.Item>
+                        <Menu.Item
+                            leftSection={
+                                spool.archivedAt ? (
+                                    <IconRestore size={16} />
+                                ) : (
+                                    <IconArchive size={16} />
+                                )
+                            }
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onArchive();
+                            }}
+                        >
+                            {spool.archivedAt
+                                ? "Restore spool"
+                                : "Archive spool"}
+                        </Menu.Item>
+                    </Menu.Dropdown>
+                </Menu>
+            </div>
+
+            <div className="spool-card-body">
+                <div className="spool-balance">
+                    <span className="balance-label">Remaining</span>
+                    <div className="balance-value">
+                        <strong>{amount}</strong>
+                        <span>{unit}</span>
+                    </div>
+                    <span className="balance-caption">
+                        of {formatGrams(spool.initialWeightG)} at the start
+                    </span>
+                </div>
+                <div
+                    className={`spool-meter spool-meter--${status.tone}`}
+                    role="progressbar"
+                    aria-label={`${spool.name} remaining filament`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(progress)}
+                    aria-valuetext={`Recorded balance ${formatGrams(balance)}, ${percentLabel} of starting weight`}
+                >
+                    <div className="spool-meter-copy">
+                        <strong>{percentLabel}</strong>
+                        <span>
+                            {isAboveStart || balance < 0 ? "of start" : "left"}
+                        </span>
+                    </div>
+                    <div className="spool-meter-track" aria-hidden="true">
+                        {progress > 0 ? (
+                            <span
+                                className="spool-meter-fill"
+                                style={{ width: `${progress}%` }}
+                            />
+                        ) : null}
+                    </div>
+                </div>
+            </div>
+
+            <div className="spool-card-foot">
+                <span className={`stock-status stock-status--${status.tone}`}>
+                    <span aria-hidden="true" />
+                    {spool.archivedAt ? "Archived spool" : status.label}
+                </span>
                 {onOpen ? (
-                    <Group justify="space-between" className="spool-card-link">
-                        <Text size="xs" fw={700} c="copper.8">
-                            View spool details
-                        </Text>
-                        <IconChevronRight size={16} />
-                    </Group>
+                    <span className="spool-open">
+                        Open spool <IconArrowUpRight size={15} />
+                    </span>
                 ) : null}
-            </Stack>
-        </Card>
+            </div>
+        </article>
     );
 }

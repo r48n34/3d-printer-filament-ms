@@ -1,0 +1,132 @@
+package com.spoolbook.app.domain
+
+import java.time.Instant
+import java.time.LocalDate
+
+enum class FilamentMaterial(val label: String) {
+    PLA("PLA"),
+    PETG("PETG"),
+    TPU("TPU"),
+    ABS("ABS"),
+    ASA("ASA"),
+    OTHER("Other");
+
+    companion object {
+        fun fromWire(value: String?): FilamentMaterial? =
+            entries.firstOrNull { it.label == value || it.name == value }
+    }
+}
+
+data class Spool(
+    val id: String,
+    val name: String,
+    val initialWeightG: Double,
+    val material: FilamentMaterial? = null,
+    val customMaterial: String? = null,
+    val color: String? = null,
+    val brand: String? = null,
+    val purchaseDate: LocalDate? = null,
+    val purchasePrice: Double? = null,
+    val purchaseCurrency: String? = null,
+    val notes: String? = null,
+    val archivedAt: Instant? = null,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+data class PrintRecord(
+    val id: String,
+    val spoolId: String,
+    val projectName: String,
+    val quantity: Int,
+    val gramsPerItem: Double,
+    val printedAt: Instant,
+    val notes: String? = null,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+enum class AdjustmentKind(val wire: String) {
+    ADD("add"),
+    REMOVE("remove"),
+    SET("set");
+
+    companion object {
+        fun fromWire(value: String): AdjustmentKind? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+data class AdjustmentRecord(
+    val id: String,
+    val spoolId: String,
+    val kind: AdjustmentKind,
+    val amountG: Double,
+    val reason: String,
+    val adjustedAt: Instant,
+    val notes: String? = null,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+enum class EntryType { PRINT, ADJUSTMENT }
+
+/** A print or adjustment in a common shape for timelines, filters, and calculations. */
+data class ActivityItem(
+    val id: String,
+    val spoolId: String,
+    val type: EntryType,
+    val occurredAt: Instant,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val notes: String? = null,
+    val projectName: String? = null,
+    val quantity: Int? = null,
+    val gramsPerItem: Double? = null,
+    val adjustmentKind: AdjustmentKind? = null,
+    val amountG: Double? = null,
+    val reason: String? = null,
+)
+
+fun PrintRecord.toActivity() = ActivityItem(
+    id = id,
+    spoolId = spoolId,
+    type = EntryType.PRINT,
+    occurredAt = printedAt,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    notes = notes,
+    projectName = projectName,
+    quantity = quantity,
+    gramsPerItem = gramsPerItem,
+)
+
+fun AdjustmentRecord.toActivity() = ActivityItem(
+    id = id,
+    spoolId = spoolId,
+    type = EntryType.ADJUSTMENT,
+    occurredAt = adjustedAt,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    notes = notes,
+    adjustmentKind = kind,
+    amountG = amountG,
+    reason = reason,
+)
+
+data class LedgerLine(
+    val activity: ActivityItem,
+    val effectG: Double,
+    val runningBalanceG: Double,
+    val printTotalG: Double? = null,
+    val estimatedCost: Double? = null,
+)
+
+data class SpoolLedger(
+    val spoolId: String,
+    val entries: List<LedgerLine>,
+    val balanceG: Double,
+    val totalPrintedG: Double,
+    val printCount: Int,
+    val adjustmentCount: Int,
+    val estimatedCost: Double?,
+)

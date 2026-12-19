@@ -1,4 +1,3 @@
-import { Box, Flex, Stack, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 
 interface PageHeaderProps {
@@ -9,23 +8,14 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
     return (
-        <Flex
-            justify="space-between"
-            align={{ base: "stretch", sm: "flex-end" }}
-            direction={{ base: "column", sm: "row" }}
-            gap="md"
-        >
-            <Stack gap={3}>
-                <Title className="page-title" order={1}>
-                    {title}
-                </Title>
-                <Text c="dimmed" size="sm">
-                    {description}
-                </Text>
-            </Stack>
+        <header className="page-header">
+            <div className="page-heading">
+                <h1 className="page-title">{title}</h1>
+                <p className="page-description">{description}</p>
+            </div>
             {actions ? (
-                <Box className="page-header-actions">{actions}</Box>
+                <div className="page-header-actions">{actions}</div>
             ) : null}
-        </Flex>
+        </header>
     );
 }

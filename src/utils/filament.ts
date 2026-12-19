@@ -87,6 +87,23 @@ export const getProgressValue = (balance: number, initialWeight: number) => {
     return Math.min(100, Math.max(0, (balance / initialWeight) * 100));
 };
 
+/**
+ * Unclamped share of the starting weight. Balances can legitimately sit
+ * outside 0–100% after stock additions or corrections, so this value keeps
+ * the full ratio for readable labels while gauges clamp their arc separately.
+ */
+export const getStockPercent = (balance: number, initialWeight: number) =>
+    initialWeight > 0 ? (balance / initialWeight) * 100 : 0;
+
+export const formatStockPercent = (percent: number) => {
+    const rounded = Math.round(Math.abs(percent));
+    if (rounded === 0) {
+        if (percent < 0) return "−<1%";
+        return percent > 0 ? "<1%" : "0%";
+    }
+    return percent < 0 ? `−${rounded}%` : `${rounded}%`;
+};
+
 export const getMaterialName = (spool: Spool) =>
     spool.material === "Other"
         ? spool.customMaterial || "Other"

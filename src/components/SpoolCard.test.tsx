@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Spool } from "../types";
+import { formatGrams } from "../utils/format";
 import { SpoolCard } from "./SpoolCard";
 
 const spool: Spool = {
@@ -63,5 +64,56 @@ describe("SpoolCard", () => {
             screen.getByRole("button", { name: /actions for copper pla/i }),
         );
         expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("shows topped-up stock above 100% without overfilling the meter", () => {
+        render(
+            <MantineProvider>
+                <SpoolCard
+                    spool={spool}
+                    balance={1250}
+                    onEdit={() => undefined}
+                    onArchive={() => undefined}
+                />
+            </MantineProvider>,
+        );
+
+        const gauge = screen.getByRole("progressbar", {
+            name: /copper pla remaining filament/i,
+        });
+        expect(screen.getByText("125%")).toBeInTheDocument();
+        expect(screen.getByText("of start")).toBeInTheDocument();
+        expect(screen.queryByText("100%")).not.toBeInTheDocument();
+        expect(gauge).toHaveAttribute("aria-valuenow", "100");
+        expect(gauge).toHaveAttribute(
+            "aria-valuetext",
+            `Recorded balance ${formatGrams(1250)}, 125% of starting weight`,
+        );
+        expect(gauge.querySelector(".spool-meter-fill")).not.toBeNull();
+    });
+
+    it("shows an overdrawn balance without drawing a meter fill", () => {
+        render(
+            <MantineProvider>
+                <SpoolCard
+                    spool={spool}
+                    balance={-125}
+                    onEdit={() => undefined}
+                    onArchive={() => undefined}
+                />
+            </MantineProvider>,
+        );
+
+        const gauge = screen.getByRole("progressbar", {
+            name: /copper pla remaining filament/i,
+        });
+        expect(screen.getByText("−13%")).toBeInTheDocument();
+        expect(screen.getByText("Below zero")).toBeInTheDocument();
+        expect(gauge).toHaveAttribute("aria-valuenow", "0");
+        expect(gauge).toHaveAttribute(
+            "aria-valuetext",
+            `Recorded balance ${formatGrams(-125)}, −13% of starting weight`,
+        );
+        expect(gauge.querySelector(".spool-meter-fill")).toBeNull();
     });
 });
