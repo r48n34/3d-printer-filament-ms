@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Spoolbook</string>
     <string name="widget_name">Spoolbook spools</string>
-    <string name="widget_description">Your active spools at a glance. Tap a spool for its page or use + Log to record a print against it. Resize for five layouts.</string>
+    <string name="widget_description">Your active spools at a glance. Tap a spool for its page or use Log + to record a print against it. Resize for five layouts.</string>
 </resources>

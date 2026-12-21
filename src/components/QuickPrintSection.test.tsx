@@ -47,11 +47,11 @@ describe("QuickPrintSection", () => {
         await user.clear(quantity);
         await user.type(quantity, "2");
         await user.type(
-            screen.getByRole("textbox", { name: /grams each/i }),
+            screen.getByRole("textbox", { name: /grams per item/i }),
             "13",
         );
         expect(screen.getByText(/5\.20/)).toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: /add history/i }));
+        await user.click(screen.getByRole("button", { name: /log print/i }));
 
         await waitFor(async () => {
             const records = await db.prints.toArray();

@@ -94,7 +94,7 @@ export function AppLayout() {
                         <span className="local-card-copy">
                             <strong>Stored on this device</strong>
                             <p>
-                                Private by default. Nothing leaves this browser.
+                                Private by default. Nothing is uploaded or synced.
                             </p>
                             <span className="local-card-status">
                                 <span aria-hidden="true" />

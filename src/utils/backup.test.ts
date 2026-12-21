@@ -76,7 +76,31 @@ describe("backup validation and persistence", () => {
                     prints: [validBackup.prints[0], validBackup.prints[0]],
                 }),
             ),
-        ).toThrow("duplicate IDs");
+        ).toThrow("The print history contains duplicate IDs.");
+        expect(() =>
+            parseBackup(
+                JSON.stringify({
+                    ...validBackup,
+                    spools: [validBackup.spools[0], validBackup.spools[0]],
+                }),
+            ),
+        ).toThrow("The spool list contains duplicate IDs.");
+    });
+
+    it("rejects invalid fields without exposing validation-library details", () => {
+        expect(() =>
+            parseBackup(
+                JSON.stringify({ ...validBackup, exportedAt: 123 }),
+            ),
+        ).toThrow("This file isn't a valid Spoolbook backup.");
+        expect(() =>
+            parseBackup(
+                JSON.stringify({
+                    ...validBackup,
+                    spools: [{ ...validBackup.spools[0], name: "" }],
+                }),
+            ),
+        ).toThrow("This file isn't a valid Spoolbook backup.");
     });
 
     it("atomically replaces and exports IndexedDB data", async () => {

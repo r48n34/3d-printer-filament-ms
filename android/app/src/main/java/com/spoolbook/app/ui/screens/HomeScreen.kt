@@ -276,7 +276,7 @@ fun HomeScreen(
                             } else {
                                 "Add a new spool or switch to the Archived filter to revisit your history."
                             },
-                            actionLabel = "Add your first spool",
+                            actionLabel = if (current.spools.isEmpty()) "Add your first spool" else "Add a new spool",
                             onAction = onAddSpool,
                         )
                     }

@@ -159,7 +159,7 @@ fun QuickPrintCard(
                 SpoolbookTextField(
                     value = grams,
                     onValueChange = { grams = it; feedback = null },
-                    label = "Grams each",
+                    label = "Grams per item",
                     modifier = Modifier.weight(0.6f),
                     placeholder = "e.g. 42",
                     error = errors.gramsPerItem,

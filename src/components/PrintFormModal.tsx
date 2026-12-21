@@ -154,7 +154,9 @@ export function PrintFormModal({
         notifications.show({
             color: "teal",
             title: record ? "Print updated" : "Print recorded",
-            message: `${formatGrams(getPrintTotal(next))} deducted from ${selectedSpool?.name}.`,
+            message: record
+                ? `${formatGrams(getPrintTotal(next))} recorded for ${selectedSpool?.name}.`
+                : `${formatGrams(getPrintTotal(next))} deducted from ${selectedSpool?.name}.`,
         });
         onClose();
     };
@@ -218,7 +220,7 @@ export function PrintFormModal({
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, sm: 3 }}>
                             <NumberInput
-                                label="Grams each"
+                                label="Grams per item"
                                 suffix=" g"
                                 min={0.01}
                                 decimalScale={2}

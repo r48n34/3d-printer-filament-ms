@@ -32,6 +32,12 @@ fun formatSignedGrams(effectG: Double): String {
 
 fun formatPrintUsage(totalG: Double): String = "−${formatGramsCompact(totalG)}"
 
+fun formatPrintDetail(quantity: Int, gramsPerItem: Double): String =
+    "$quantity × ${formatGramsCompact(gramsPerItem)} per item"
+
+fun countLabel(count: Int, singular: String): String =
+    "$count ${if (count == 1) singular else "${singular}s"}"
+
 fun adjustmentKindLabel(kind: AdjustmentKind?): String = when (kind) {
     AdjustmentKind.ADD -> "Added filament"
     AdjustmentKind.REMOVE -> "Removed filament"

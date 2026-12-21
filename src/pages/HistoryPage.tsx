@@ -129,8 +129,8 @@ export function HistoryPage() {
     return (
         <div className="history-page">
             <PageHeader
-                title="Printing history"
-                description="Add, review, and correct every filament usage record."
+                title="Activity history"
+                description="Review, add, and correct filament prints and stock adjustments."
                 actions={
                     <>
                         <Button
@@ -152,7 +152,7 @@ export function HistoryPage() {
                                 !spools.some(({ archivedAt }) => !archivedAt)
                             }
                         >
-                            Add print history
+                            Add print
                         </Button>
                     </>
                 }
@@ -200,7 +200,7 @@ export function HistoryPage() {
                     className="history-filter-date"
                     type="range"
                     label="Date range"
-                    placeholder="Any date"
+                    placeholder="Any dates"
                     clearable
                     value={dateRange}
                     onChange={setDateRange}
@@ -279,8 +279,10 @@ export function HistoryPage() {
                         hasAnyActivity
                             ? "Try changing the filters."
                             : spools.length
-                              ? "Record a print or stock adjustment to begin your ledger."
-                              : "Add a filament spool before recording prints."
+                              ? spools.some(({ archivedAt }) => !archivedAt)
+                                  ? "Record a print or stock adjustment to begin your ledger."
+                                  : "Restore a spool or add a new one to start recording activity."
+                              : "Add a filament spool before recording prints or adjustments."
                     }
                 />
             )}

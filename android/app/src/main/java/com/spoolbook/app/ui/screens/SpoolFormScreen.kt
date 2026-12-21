@@ -163,7 +163,7 @@ fun SpoolFormScreen(
                 Spacer(Modifier.height(5.dp))
                 Text(
                     text = if (editing) {
-                        "Update the label, spool weight, or purchase details. Your print and adjustment history stays intact."
+                        "Update the label, starting weight, or purchase details. Your print and adjustment history stays intact."
                     } else {
                         "Give your filament a name and a starting weight. Spoolbook tracks what's left from there."
                     },

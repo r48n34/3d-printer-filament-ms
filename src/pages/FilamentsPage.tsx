@@ -19,6 +19,7 @@ import { SpoolFormModal } from "../components/SpoolFormModal";
 import { db } from "../db";
 import { useInventoryData } from "../hooks/useInventoryData";
 import { MATERIALS, type Spool } from "../types";
+import { getSpoolArchiveCopy } from "../utils/archiveCopy";
 import { getMaterialName } from "../utils/filament";
 
 export function FilamentsPage() {
@@ -56,14 +57,13 @@ export function FilamentsPage() {
 
     const toggleArchive = (spool: Spool) => {
         const restoring = Boolean(spool.archivedAt);
+        const copy = getSpoolArchiveCopy(spool.name, restoring);
         modals.openConfirmModal({
-            title: restoring ? "Restore this spool?" : "Archive this spool?",
-            children: restoring
-                ? `${spool.name} will be available when recording new prints.`
-                : `${spool.name} will be hidden from new print forms, but its complete history stays intact.`,
+            title: copy.title,
+            children: copy.message,
             labels: {
-                confirm: restoring ? "Restore spool" : "Archive spool",
-                cancel: "Cancel",
+                confirm: copy.confirmLabel,
+                cancel: copy.cancelLabel,
             },
             onConfirm: async () => {
                 await db.spools.update(spool.id, {

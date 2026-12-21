@@ -308,7 +308,7 @@ fun AdjustmentFormScreen(
                                         Text(
                                             text = when (kind) {
                                                 AdjustmentKind.ADD -> "Filament returned, reweighed higher, or added outside a print."
-                                                AdjustmentKind.REMOVE -> "Waste, purges, snares, or filament used without a print record."
+                                                AdjustmentKind.REMOVE -> "Waste, purges, snags, or filament used without a print record."
                                                 AdjustmentKind.SET -> "Count what's physically left and correct the tracked balance."
                                             },
                                             style = MaterialTheme.typography.bodySmall,
@@ -394,7 +394,7 @@ fun AdjustmentFormScreen(
                             }
                             if (currentBalance != null && delta != null) {
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text("From current", style = MaterialTheme.typography.bodySmall, color = AdjustmentHeroMuted)
+                                    Text("Current balance", style = MaterialTheme.typography.bodySmall, color = AdjustmentHeroMuted)
                                     Spacer(Modifier.height(3.dp))
                                     Text(
                                         text = formatGramsCompact(currentBalance),

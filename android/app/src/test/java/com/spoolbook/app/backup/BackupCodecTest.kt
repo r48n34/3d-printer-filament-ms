@@ -20,6 +20,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 class BackupCodecTest {
+    private val invalidBackupMessage = "This file isn't a valid Spoolbook backup."
     private val exportedAt = Instant.parse("2026-07-20T10:00:00Z")
     private val spool = Spool(
         id = "spool-1",
@@ -111,7 +112,7 @@ class BackupCodecTest {
             "2026-10-02T00:00:00.000Z",
             "2026-13-40T00:00:00Z",
         )
-        assertTrue(invalidMessage(withInvalidDate).contains("purchaseDate must be a valid date"))
+        assertEquals(invalidBackupMessage, invalidMessage(withInvalidDate))
     }
 
     @Test
@@ -128,23 +129,23 @@ class BackupCodecTest {
             "\"prints\": [$secondPrint]",
             "\"prints\": [$secondPrint, $secondPrint]",
         )
-        assertTrue(invalidMessage(withDuplicate).contains("duplicate IDs"))
+        assertEquals("The print history contains duplicate IDs.", invalidMessage(withDuplicate))
         val missingName = validWebBackup.replace("\"name\": \"PETG Black\",", "\"name\": \"\",")
-        assertTrue(invalidMessage(missingName).contains("name is required"))
+        assertEquals(invalidBackupMessage, invalidMessage(missingName))
         assertTrue(invalidMessage(validWebBackup.replace("\"version\": 1", "\"version\": 2")).contains("version isn't supported"))
         assertTrue(invalidMessage(validWebBackup.replace("\"app\": \"spoolbook\"", "\"app\": \"other\"")).contains("isn't a Spoolbook backup"))
-        assertTrue(invalidMessage(validWebBackup.replace("\"initialWeightG\": 1000", "\"initialWeightG\": -2")).contains("must be positive"))
-        assertTrue(invalidMessage(validWebBackup.replace("\"quantity\": 2", "\"quantity\": 0")).contains("positive whole number"))
+        assertEquals(invalidBackupMessage, invalidMessage(validWebBackup.replace("\"initialWeightG\": 1000", "\"initialWeightG\": -2")))
+        assertEquals(invalidBackupMessage, invalidMessage(validWebBackup.replace("\"quantity\": 2", "\"quantity\": 0")))
     }
 
     @Test
     fun explicitNullsAndInvalidDatesAreRejectedNotSilentlyDropped() {
         val nullBrand = validWebBackup.replace("\"material\": \"PETG\",", "\"material\": \"PETG\", \"brand\": null,")
-        assertTrue(invalidMessage(nullBrand).contains("brand"))
+        assertEquals(invalidBackupMessage, invalidMessage(nullBrand))
         val badDate = validWebBackup.replace("\"createdAt\": \"2026-07-20T10:00:00.000Z\"", "\"createdAt\": \"yesterday\"")
-        assertTrue(invalidMessage(badDate).contains("createdAt must be a valid ISO-8601"))
+        assertEquals(invalidBackupMessage, invalidMessage(badDate))
         val badMaterial = validWebBackup.replace("\"material\": \"PETG\"", "\"material\": \"Wood\"")
-        assertTrue(invalidMessage(badMaterial).contains("unknown material"))
+        assertEquals(invalidBackupMessage, invalidMessage(badMaterial))
         assertFalse(BackupCodec.parse("[]") is BackupParseResult.Valid)
         assertTrue(invalidMessage("[]").contains("isn't a Spoolbook backup"))
     }
@@ -156,12 +157,12 @@ class BackupCodecTest {
         val missingSpoolName = validWebBackup.replace("\"name\": \"PETG Black\",", "")
         val missingProjectName = validWebBackup.replace("\"projectName\": \"Bracket\",", "")
         val missingExportTime = validWebBackup.replace("\"exportedAt\": \"2026-07-20T10:00:00.000Z\",", "")
-        assertEquals("Spool 1: name is required.", invalidMessage(missingSpoolName))
-        assertEquals("Print 1: projectName is required.", invalidMessage(missingProjectName))
-        assertEquals("exportedAt must be a valid ISO-8601 timestamp.", invalidMessage(missingExportTime))
+        assertEquals(invalidBackupMessage, invalidMessage(missingSpoolName))
+        assertEquals(invalidBackupMessage, invalidMessage(missingProjectName))
+        assertEquals(invalidBackupMessage, invalidMessage(missingExportTime))
         assertTrue(validResult().snapshot.spools.isNotEmpty())
-        assertEquals("Spool 1: name is required.", invalidMessage(missingSpoolName))
-        assertEquals("Print 1: projectName is required.", invalidMessage(missingProjectName))
+        assertEquals(invalidBackupMessage, invalidMessage(missingSpoolName))
+        assertEquals(invalidBackupMessage, invalidMessage(missingProjectName))
     }
 
     @Test

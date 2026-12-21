@@ -152,7 +152,8 @@ fun PrintFormScreen(
     val estimatedCost = if (previewTotal != null && selectedSpool?.purchasePrice != null && selectedSpool.initialWeightG > 0.0) {
         roundTo(selectedSpool.purchasePrice * previewTotal / selectedSpool.initialWeightG, 4)
     } else null
-    val previewCurrency = selectedSpool?.purchaseCurrency ?: "USD"
+    val previewCostLabel = estimatedCost?.let { formatMoney(it, selectedSpool?.purchaseCurrency) }
+        ?: if (previewTotal != null && selectedSpool != null) "Not priced" else "—"
     val projectedBalance = if (previewTotal != null && quantity != null && gramsPerItem != null && selectedSpool != null) {
         val now = Instant.now()
         val previewRecord = PrintRecord(
@@ -346,7 +347,7 @@ fun PrintFormScreen(
                             Text("Estimated cost", style = MaterialTheme.typography.bodySmall, color = PrintHeroMuted)
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                text = estimatedCost?.let { formatMoney(it, previewCurrency) } ?: "—",
+                                text = previewCostLabel,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = Color(0xFFFBFCF8),
                             )

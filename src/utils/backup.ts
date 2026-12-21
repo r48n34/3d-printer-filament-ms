@@ -68,10 +68,14 @@ export const parseBackup = (source: string): FilamentBackup => {
         throw new Error("This file is not valid JSON.");
     }
 
-    const backup = backupSchema.parse(json) as FilamentBackup;
-    ensureUniqueIds(backup.spools, "Spools");
-    ensureUniqueIds(backup.prints, "Print history");
-    ensureUniqueIds(backup.adjustments, "Adjustments");
+    const parsed = backupSchema.safeParse(json);
+    if (!parsed.success) {
+        throw new Error("This file isn't a valid Spoolbook backup.");
+    }
+    const backup = parsed.data as FilamentBackup;
+    ensureUniqueIds(backup.spools, "The spool list");
+    ensureUniqueIds(backup.prints, "The print history");
+    ensureUniqueIds(backup.adjustments, "The adjustment list");
 
     const spoolIds = new Set(backup.spools.map(({ id }) => id));
     const orphaned = [...backup.prints, ...backup.adjustments].find(

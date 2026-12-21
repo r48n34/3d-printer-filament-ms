@@ -33,6 +33,7 @@ import type {
     PrintRecord,
     Spool,
 } from "../types";
+import { getSpoolArchiveCopy } from "../utils/archiveCopy";
 import {
     formatStockPercent,
     getEstimatedPrintCost,
@@ -150,14 +151,13 @@ export function FilamentDetailPage() {
 
     const toggleArchive = () => {
         const restoring = Boolean(spool.archivedAt);
+        const copy = getSpoolArchiveCopy(spool.name, restoring);
         modals.openConfirmModal({
-            title: restoring ? "Restore this spool?" : "Archive this spool?",
-            children: restoring
-                ? `${spool.name} will be available for new print records again.`
-                : `New prints will be disabled, but all data and history for ${spool.name} will remain available.`,
+            title: copy.title,
+            children: copy.message,
             labels: {
-                confirm: restoring ? "Restore spool" : "Archive spool",
-                cancel: "Cancel",
+                confirm: copy.confirmLabel,
+                cancel: copy.cancelLabel,
             },
             onConfirm: async () => {
                 await db.spools.update(spool.id, {
@@ -571,10 +571,10 @@ function ActivityRow({
           ? "Measured remaining weight"
           : `${adjustment?.kind === "add" ? "Added to" : "Removed from"} stock`;
     const change = print
-        ? `-${formatGrams(getPrintTotal(print))}`
+        ? `−${formatGrams(getPrintTotal(print))}`
         : adjustment?.kind === "set"
           ? `Set to ${formatGrams(adjustment.amountG)}`
-          : `${adjustment?.kind === "add" ? "+" : "-"}${formatGrams(adjustment?.amountG ?? 0)}`;
+          : `${adjustment?.kind === "add" ? "+" : "−"}${formatGrams(adjustment?.amountG ?? 0)}`;
     const positive = adjustment?.kind === "add";
     const neutral = adjustment?.kind === "set";
 

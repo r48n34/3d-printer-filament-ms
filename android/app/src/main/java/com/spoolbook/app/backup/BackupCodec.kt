@@ -102,6 +102,19 @@ fun ValidatedBackup.preview(): BackupPreview = BackupPreview(
 )
 
 object BackupCodec {
+    private const val INVALID_BACKUP = "This file isn't a valid Spoolbook backup."
+    private val PLAIN_VALIDATION_MESSAGES = setOf(
+        "This file isn't a Spoolbook backup.",
+        "This backup version isn't supported.",
+        "The backup is missing spools.",
+        "The backup is missing prints.",
+        "The backup is missing adjustments.",
+        "The spool list contains duplicate IDs.",
+        "The print history contains duplicate IDs.",
+        "The adjustment list contains duplicate IDs.",
+        "The backup contains history for a missing spool.",
+    )
+
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
@@ -179,14 +192,19 @@ object BackupCodec {
         val dto = try {
             json.decodeFromJsonElement<BackupDto>(root)
         } catch (_: SerializationException) {
-            return BackupParseResult.Invalid("This file isn't a valid Spoolbook backup.")
+            return BackupParseResult.Invalid(INVALID_BACKUP)
         } catch (_: IllegalArgumentException) {
-            return BackupParseResult.Invalid("This file isn't a valid Spoolbook backup.")
+            return BackupParseResult.Invalid(INVALID_BACKUP)
         }
         return try {
-            validate(dto, root)
+            val result = validate(dto, root)
+            if (result is BackupParseResult.Invalid && result.message !in PLAIN_VALIDATION_MESSAGES) {
+                BackupParseResult.Invalid(INVALID_BACKUP)
+            } else {
+                result
+            }
         } catch (error: InvalidBackup) {
-            invalid(error.message.orEmpty())
+            invalid(INVALID_BACKUP)
         }
     }
 
@@ -288,9 +306,9 @@ object BackupCodec {
             val updatedAt = parseInstant(dtoAdjustment.updatedAt) ?: return invalid("$prefix: updatedAt must be a valid ISO-8601 timestamp.")
             adjustments += AdjustmentRecord(id, spoolId, kind, amount, reason, adjustedAt, dtoAdjustment.notes, createdAt, updatedAt)
         }
-        if (spools.map { it.id }.toSet().size != spools.size) return invalid("Spools contains duplicate IDs.")
-        if (prints.map { it.id }.toSet().size != prints.size) return invalid("Print history contains duplicate IDs.")
-        if (adjustments.map { it.id }.toSet().size != adjustments.size) return invalid("Adjustments contains duplicate IDs.")
+        if (spools.map { it.id }.toSet().size != spools.size) return invalid("The spool list contains duplicate IDs.")
+        if (prints.map { it.id }.toSet().size != prints.size) return invalid("The print history contains duplicate IDs.")
+        if (adjustments.map { it.id }.toSet().size != adjustments.size) return invalid("The adjustment list contains duplicate IDs.")
         val spoolIds = spools.map { it.id }.toSet()
         if (prints.any { it.spoolId !in spoolIds } || adjustments.any { it.spoolId !in spoolIds }) {
             return invalid("The backup contains history for a missing spool.")

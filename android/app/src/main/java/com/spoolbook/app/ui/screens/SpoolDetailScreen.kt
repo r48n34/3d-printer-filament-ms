@@ -78,6 +78,7 @@ import com.spoolbook.app.ui.components.WeightProgress
 import com.spoolbook.app.ui.components.adjustmentKindLabel
 import com.spoolbook.app.ui.components.formatDateTime
 import com.spoolbook.app.ui.components.formatLocalDate
+import com.spoolbook.app.ui.components.formatPrintDetail
 import com.spoolbook.app.ui.components.formatPrintUsage
 import com.spoolbook.app.ui.components.formatSignedGrams
 import com.spoolbook.app.ui.theme.BrandInk
@@ -137,7 +138,7 @@ fun SpoolDetailScreen(
     val archived = spool.archivedAt != null
     val status = spool.stockStatus(ledger.balanceG)
     val subtitle = listOfNotNull(spool.brand, effectiveMaterial(spool), spool.color).joinToString(" · ").ifBlank { "Filament spool" }
-    val currency = spool.purchaseCurrency ?: "USD"
+    val currency = spool.purchaseCurrency
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -428,12 +429,12 @@ fun SpoolDetailScreen(
         val (title, message, confirmLabel) = when (action) {
             DetailAction.ARCHIVE -> Triple(
                 "Archive this spool?",
-                "\"${spool.name}\" will leave your active shelf and won't count toward available stock. Its full history stays safe, and you can restore it anytime.",
+                "${spool.name} will leave your active shelf and be hidden from new print and stock-adjustment forms. Its full history stays available, and you can restore it anytime.",
                 "Archive spool",
             )
             DetailAction.RESTORE -> Triple(
                 "Restore this spool?",
-                "\"${spool.name}\" will return to your active shelf and count toward available stock again.",
+                "${spool.name} will return to your active shelf and be available for new prints and stock adjustments again.",
                 "Restore spool",
             )
             DetailAction.DELETE -> Triple(
@@ -522,7 +523,7 @@ private fun DetailRow(label: String, value: String, showDivider: Boolean = true)
 @Composable
 private fun LedgerCard(
     line: LedgerLine,
-    currency: String,
+    currency: String?,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -530,9 +531,8 @@ private fun LedgerCard(
     val isPrint = activity.type == EntryType.PRINT
     val title = if (isPrint) activity.projectName.orEmpty() else activity.reason.orEmpty()
     val detail = if (isPrint) {
-        val total = line.printTotalG ?: 0.0
         val cost = line.estimatedCost?.let { " · ${formatMoney(it, currency)}" }.orEmpty()
-        "${activity.quantity ?: 0} × ${formatGramsCompact(activity.gramsPerItem ?: 0.0)} per print$cost"
+        "${formatPrintDetail(activity.quantity ?: 0, activity.gramsPerItem ?: 0.0)}$cost"
     } else if (activity.adjustmentKind == AdjustmentKind.SET) {
         "${adjustmentKindLabel(activity.adjustmentKind)} to ${formatGramsCompact(activity.amountG ?: 0.0)}"
     } else {

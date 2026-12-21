@@ -14,6 +14,7 @@ import { SpoolFormModal } from "../components/SpoolFormModal";
 import { db } from "../db";
 import { useInventoryData } from "../hooks/useInventoryData";
 import type { Spool } from "../types";
+import { getSpoolArchiveCopy } from "../utils/archiveCopy";
 import {
     formatStockPercent,
     getProgressValue,
@@ -88,14 +89,13 @@ export function DashboardPage() {
 
     const toggleArchive = (spool: Spool) => {
         const restoring = Boolean(spool.archivedAt);
+        const copy = getSpoolArchiveCopy(spool.name, restoring);
         modals.openConfirmModal({
-            title: restoring ? "Restore this spool?" : "Archive this spool?",
-            children: restoring
-                ? `${spool.name} will be available for new print records again.`
-                : `New prints will be disabled, but all data and history for ${spool.name} will remain available.`,
+            title: copy.title,
+            children: copy.message,
             labels: {
-                confirm: restoring ? "Restore spool" : "Archive spool",
-                cancel: "Cancel",
+                confirm: copy.confirmLabel,
+                cancel: copy.cancelLabel,
             },
             onConfirm: async () => {
                 await db.spools.update(spool.id, {

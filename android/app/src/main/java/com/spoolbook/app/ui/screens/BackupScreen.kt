@@ -47,6 +47,7 @@ import com.spoolbook.app.ui.components.PrimaryActionButton
 import com.spoolbook.app.ui.components.ScreenTopBar
 import com.spoolbook.app.ui.components.SectionLabel
 import com.spoolbook.app.ui.components.SurfaceCard
+import com.spoolbook.app.ui.components.countLabel
 import com.spoolbook.app.ui.theme.BrandInk
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -278,11 +279,16 @@ fun BackupScreen(
 
     if (pending != null && pendingPreview != null) {
         ConfirmDialog(
-            title = "Replace your inventory?",
+            title = "Replace all local data?",
             message = buildString {
                 append("Restore “${pending.second}”?\n\n")
                 append("Exported $pendingDate\n")
-                append("${pendingPreview.spoolCount} spools (${pendingPreview.activeSpoolCount} active, ${pendingPreview.archivedSpoolCount} archived) · ${pendingPreview.printCount} prints · ${pendingPreview.adjustmentCount} adjustments\n\n")
+                append(
+                    "${countLabel(pendingPreview.spoolCount, "spool")} " +
+                        "(${pendingPreview.activeSpoolCount} active, ${pendingPreview.archivedSpoolCount} archived) · " +
+                        "${countLabel(pendingPreview.printCount, "print")} · " +
+                        "${countLabel(pendingPreview.adjustmentCount, "adjustment")}\n\n",
+                )
                 append("Everything currently in Spoolbook will be replaced by the backup. This can't be undone.")
             },
             confirmLabel = if (restoring) "Restoring…" else "Restore backup",
@@ -295,7 +301,7 @@ fun BackupScreen(
                         viewModel.restoreBackup(pending.first)
                             .onSuccess {
                                 pendingBackup = null
-                                successMessage = "Backup restored. Your inventory now matches this file."
+                                successMessage = "Backup restored. Your local data now matches this file."
                             }
                             .onFailure {
                                 pendingBackup = null

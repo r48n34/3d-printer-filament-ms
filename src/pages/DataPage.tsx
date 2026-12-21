@@ -21,6 +21,10 @@ import {
 } from "../utils/backup";
 import { formatDateTime } from "../utils/format";
 
+function countLabel(count: number, singular: string) {
+    return `${count} ${count === 1 ? singular : `${singular}s`}`;
+}
+
 export function DataPage() {
     const { spools, prints, adjustments } = useInventoryData();
     const [preview, setPreview] = useState<FilamentBackup>();
@@ -60,8 +64,9 @@ export function DataPage() {
             children: (
                 <div className="confirm-copy">
                     <p>
-                        This will replace the current {spools.length} spools and
-                        all related history with the contents of{" "}
+                        This will replace the current{" "}
+                        {countLabel(spools.length, "spool")} and all related
+                        history with the contents of{" "}
                         <strong>{fileName}</strong>.
                     </p>
                     <Alert color="orange" icon={<IconInfoCircle size={17} />}>
@@ -80,8 +85,7 @@ export function DataPage() {
                     notifications.show({
                         color: "teal",
                         title: "Backup restored",
-                        message:
-                            "Your local filament library has been replaced.",
+                        message: "Your local data now matches this file.",
                     });
                 } catch {
                     notifications.show({
@@ -148,7 +152,7 @@ export function DataPage() {
                         </li>
                         <li>
                             <IconCheck size={15} aria-hidden="true" />
-                            Readable only after explicit restore confirmation
+                            Anyone with this file can read your workshop data.
                         </li>
                     </ul>
                     <Button
@@ -203,9 +207,20 @@ export function DataPage() {
                             <div className="backup-preview-copy">
                                 <strong>{fileName}</strong>
                                 <span>
-                                    {preview.spools.length} spools ·{" "}
-                                    {preview.prints.length} prints ·{" "}
-                                    {preview.adjustments.length} adjustments
+                                    {countLabel(
+                                        preview.spools.length,
+                                        "spool",
+                                    )}{" "}
+                                    ·{" "}
+                                    {countLabel(
+                                        preview.prints.length,
+                                        "print",
+                                    )}{" "}
+                                    ·{" "}
+                                    {countLabel(
+                                        preview.adjustments.length,
+                                        "adjustment",
+                                    )}
                                 </span>
                                 <span>
                                     Exported{" "}

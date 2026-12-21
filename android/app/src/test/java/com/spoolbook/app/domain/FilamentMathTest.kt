@@ -149,4 +149,12 @@ class FilamentMathTest {
         assertEquals(0.0, progressPercent(100.0, -20.0), 0.0)
         assertEquals(LocalDate.of(2026, 1, 1), LocalDate.ofInstant(base, java.time.ZoneOffset.UTC))
     }
+
+    @Test
+    fun moneyUsesHkdWhenCurrencyIsMissingOrBlank() {
+        val hkd = formatMoney(12.5, "HKD")
+        assertEquals(hkd, formatMoney(12.5, null))
+        assertEquals(hkd, formatMoney(12.5, "   "))
+        assertEquals(hkd, formatMoney(12.5, ""))
+    }
 }

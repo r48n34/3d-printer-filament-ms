@@ -86,7 +86,7 @@ fun SpoolDraft.validate(): SpoolErrors = SpoolErrors(
     customMaterial = if (material == FilamentMaterial.OTHER && customMaterial.trim().isEmpty()) {
         "Enter the material name."
     } else null,
-    color = if (color.isBlank() || isValidHexColor(color)) null else "Use a hex colour like #2F7D5B.",
+    color = if (color.isBlank() || isValidHexColor(color)) null else "Use a hex color like #2F7D5B.",
     purchasePrice = when {
         purchasePrice.isBlank() -> null
         parseDecimalInput(purchasePrice)?.let { it >= 0.0 } == true -> null

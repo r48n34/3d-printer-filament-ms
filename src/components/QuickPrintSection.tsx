@@ -216,7 +216,7 @@ export function QuickPrintSection({
                     />
                     <NumberInput
                         className="quick-field quick-field--number"
-                        label="Grams each"
+                        label="Grams per item"
                         suffix=" g"
                         min={0.01}
                         decimalScale={2}
@@ -258,7 +258,7 @@ export function QuickPrintSection({
                                 : "Estimated from the spool purchase price. You can edit this entry in History."}
                         </p>
                         <button className="quick-submit" type="submit">
-                            Add history
+                            Log print
                             <IconArrowUpRight size={17} />
                         </button>
                     </div>

@@ -365,7 +365,7 @@ private fun EmptyShelf(openInventory: Action, dense: Boolean, modifier: GlanceMo
         )
         Spacer(modifier = GlanceModifier.height(3.dp))
         Text(
-            text = if (dense) "Tap to add a spool" else "Open Spoolbook and tap Add spool to start your shelf.",
+            text = if (dense) "Tap to open inventory" else "Open Spoolbook and tap Add spool to start your shelf.",
             style = TextStyle(
                 color = ColorProvider(Lime),
                 fontSize = if (dense) 11.sp else 12.sp,
@@ -385,6 +385,7 @@ private fun WidgetFooter(extraCount: Int, openInventory: Action, narrow: Boolean
         Text(
             text = when {
                 extraCount > 0 && narrow -> "+$extraCount more"
+                extraCount == 1 -> "+1 more spool"
                 extraCount > 0 -> "+$extraCount more spools"
                 narrow -> "Tap a spool"
                 else -> "Tap a spool to open it"

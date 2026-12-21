@@ -155,7 +155,7 @@ fun formatGramsCompact(value: Double): String {
 }
 
 fun formatMoney(value: Double, currency: String?): String {
-    val code = currency?.trim()?.uppercase().orEmpty()
+    val code = currency?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: "HKD"
     val amount = String.format(java.util.Locale.US, "%,.2f", roundTo(value, 2))
     return if (code.length == 3 && code.all { it.isLetter() }) {
         try {

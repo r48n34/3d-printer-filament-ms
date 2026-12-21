@@ -72,6 +72,7 @@ import com.spoolbook.app.ui.components.SpoolbookBottomBar
 import com.spoolbook.app.ui.components.SurfaceCard
 import com.spoolbook.app.ui.components.adjustmentKindLabel
 import com.spoolbook.app.ui.components.formatDateTime
+import com.spoolbook.app.ui.components.formatPrintDetail
 import com.spoolbook.app.ui.components.formatPrintUsage
 import com.spoolbook.app.ui.components.formatSignedGrams
 import com.spoolbook.app.ui.theme.BrandInk
@@ -126,7 +127,7 @@ fun HistoryScreen(
     val filtered = remember(activities, query, selectedType, spoolId, fromDate, toDate) {
         filterHistory(activities, HistoryFilter(search = query, type = selectedType, spoolId = spoolId, fromDate = fromDate, toDate = toDate))
     }
-    val selectedSpoolName = spoolId?.let { spoolsById[it]?.name ?: "Archived spool" }
+    val selectedSpoolName = spoolId?.let { spoolsById[it]?.name ?: "Unavailable spool" }
     val advancedCount = listOfNotNull(spoolId, fromDate, toDate).size
     val otherFilterCount = listOfNotNull(selectedType, if (query.isNotBlank()) query else null).size
 
@@ -167,10 +168,10 @@ fun HistoryScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (isFiltered) {
-                        if (filtered.size == 1) {
-                            "1 of ${activities.size} $entryNoun ${if (activities.size == 1) "matches" else "match"} your filters."
+                        if (filtered.isEmpty()) {
+                            "No entries match your filters."
                         } else {
-                            "${filtered.size} of ${activities.size} $entryNoun ${if (activities.size == 1) "matches" else "match"} your filters."
+                            "${filtered.size} of ${activities.size} $entryNoun ${if (filtered.size == 1) "matches" else "match"} your filters."
                         }
                     } else {
                         "${activities.size} $entryNoun across ${current.spools.size} $spoolNoun."
@@ -400,7 +401,7 @@ private fun HistoryEntryCard(
     val isPrint = item.type == EntryType.PRINT
     val title = if (isPrint) item.projectName.orEmpty() else item.reason.orEmpty()
     val detail = if (isPrint) {
-        "${item.quantity ?: 0} × ${formatGramsCompact(item.gramsPerItem ?: 0.0)} per print"
+        formatPrintDetail(item.quantity ?: 0, item.gramsPerItem ?: 0.0)
     } else if (item.adjustmentKind == AdjustmentKind.SET) {
         "${adjustmentKindLabel(item.adjustmentKind)} to ${formatGramsCompact(item.amountG ?: 0.0)}"
     } else {
