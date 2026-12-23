@@ -10,6 +10,7 @@ import java.time.ZoneOffset
 
 class InventoryTest {
     private val created = Instant.parse("2026-01-01T00:00:00Z")
+
     private fun spool(
         id: String,
         initial: Double = 1000.0,
@@ -19,8 +20,14 @@ class InventoryTest {
         archivedAt: Instant? = null,
         createdAt: Instant = created,
     ) = Spool(
-        id = id, name = name, initialWeightG = initial, material = material, brand = brand,
-        archivedAt = archivedAt, createdAt = createdAt, updatedAt = createdAt,
+        id = id,
+        name = name,
+        initialWeightG = initial,
+        material = material,
+        brand = brand,
+        archivedAt = archivedAt,
+        createdAt = createdAt,
+        updatedAt = createdAt,
     )
 
     @Test
@@ -28,11 +35,12 @@ class InventoryTest {
         val active = spool("a", initial = 1000.0)
         val archived = spool("b", initial = 500.0, archivedAt = created)
         val low = spool("c", initial = 600.0)
-        val ledgers = mapOf(
-            active.id to SpoolLedger(active.id, emptyList(), 800.0, 0.0, 0, 0, null),
-            archived.id to SpoolLedger(archived.id, emptyList(), 100.0, 0.0, 0, 0, null),
-            low.id to SpoolLedger(low.id, emptyList(), 100.0, 0.0, 0, 0, null),
-        )
+        val ledgers =
+            mapOf(
+                active.id to SpoolLedger(active.id, emptyList(), 800.0, 0.0, 0, 0, null),
+                archived.id to SpoolLedger(archived.id, emptyList(), 100.0, 0.0, 0, 0, null),
+                low.id to SpoolLedger(low.id, emptyList(), 100.0, 0.0, 0, 0, null),
+            )
         val summary = summarizeInventory(listOf(active, archived, low), ledgers)
         assertEquals(2, summary.activeCount)
         assertEquals(1, summary.archivedCount)
@@ -70,7 +78,8 @@ class InventoryTest {
 
     @Test
     fun spoolFiltersMatchNameBrandMaterialStatusAndOrder() {
-        val older = spool("old", material = FilamentMaterial.PLA, name = "Sunrise", brand = "Prusament", createdAt = created.minusSeconds(60))
+        val older =
+            spool("old", material = FilamentMaterial.PLA, name = "Sunrise", brand = "Prusament", createdAt = created.minusSeconds(60))
         val newer = spool("new", material = FilamentMaterial.PETG, name = "Night", brand = "Overture", createdAt = created)
         val custom = spool("custom", material = FilamentMaterial.OTHER, name = "Nylon CF").copy(customMaterial = "Carbon PA")
         val archived = spool("archived", archivedAt = created)
@@ -78,18 +87,54 @@ class InventoryTest {
 
         // Newer createdAt first; equal timestamps break ties by descending id.
         assertEquals(listOf("new", "custom", "old"), filterSpools(all, FilamentFilter()).map { it.id })
-        assertEquals(listOf("new", "custom", "archived", "old"), filterSpools(all, FilamentFilter(status = SpoolStatusFilter.ALL)).map { it.id })
+        assertEquals(
+            listOf("new", "custom", "archived", "old"),
+            filterSpools(all, FilamentFilter(status = SpoolStatusFilter.ALL)).map { it.id },
+        )
         assertEquals(listOf("archived"), filterSpools(all, FilamentFilter(status = SpoolStatusFilter.ARCHIVED)).map { it.id })
-        assertEquals(listOf("custom"), filterSpools(all, FilamentFilter(status = SpoolStatusFilter.ALL, search = "  carbon ")).map { it.id })
+        assertEquals(
+            listOf("custom"),
+            filterSpools(all, FilamentFilter(status = SpoolStatusFilter.ALL, search = "  carbon ")).map { it.id },
+        )
         assertEquals(listOf("old"), filterSpools(all, FilamentFilter(status = SpoolStatusFilter.ALL, search = "prusa")).map { it.id })
         assertEquals(listOf("new"), filterSpools(all, FilamentFilter(material = FilamentMaterial.PETG)).map { it.id })
     }
 
     @Test
     fun historyFiltersTypeSpoolSearchAndInclusiveLocalDates() {
-        val p1 = PrintRecord("p1", "s1", "Calibration cube", 2, 10.0, Instant.parse("2026-02-01T10:00:00Z"), createdAt = created, updatedAt = created).toActivity()
-        val p2 = PrintRecord("p2", "s2", "Vase", 1, 50.0, Instant.parse("2026-02-03T10:00:00Z"), createdAt = created, updatedAt = created).toActivity()
-        val a1 = AdjustmentRecord("a1", "s1", AdjustmentKind.ADD, 30.0, "Refill", Instant.parse("2026-02-02T10:00:00Z"), createdAt = created, updatedAt = created).toActivity()
+        val p1 =
+            PrintRecord(
+                "p1",
+                "s1",
+                "Calibration cube",
+                2,
+                10.0,
+                Instant.parse("2026-02-01T10:00:00Z"),
+                createdAt = created,
+                updatedAt = created,
+            ).toActivity()
+        val p2 =
+            PrintRecord(
+                "p2",
+                "s2",
+                "Vase",
+                1,
+                50.0,
+                Instant.parse("2026-02-03T10:00:00Z"),
+                createdAt = created,
+                updatedAt = created,
+            ).toActivity()
+        val a1 =
+            AdjustmentRecord(
+                "a1",
+                "s1",
+                AdjustmentKind.ADD,
+                30.0,
+                "Refill",
+                Instant.parse("2026-02-02T10:00:00Z"),
+                createdAt = created,
+                updatedAt = created,
+            ).toActivity()
         val all = listOf(p1, a1, p2)
         val zone = ZoneOffset.UTC
         assertEquals(listOf("p2", "a1", "p1"), filterHistory(all, HistoryFilter(), zone).map { it.id })

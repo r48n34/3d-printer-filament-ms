@@ -40,4 +40,16 @@ class WidgetRequestTest {
         assertNull(parseWidgetRequest(null, "spool-jade"))
         assertNull(parseWidgetRequest("com.spoolbook.app.action.UNKNOWN", "spool-jade"))
     }
+
+    @Test
+    fun openInventoryDoesNotRequireOrUseASpoolId() {
+        assertEquals(
+            WidgetRequest.OpenInventory,
+            parseWidgetRequest(WidgetIntents.ACTION_OPEN_INVENTORY, null),
+        )
+        assertEquals(
+            WidgetRequest.OpenInventory,
+            parseWidgetRequest(WidgetIntents.ACTION_OPEN_INVENTORY, "ignored-spool"),
+        )
+    }
 }

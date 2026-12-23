@@ -23,3 +23,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Release credentials: keep signing keys and local SDK paths out of Git
+*.jks
+*.keystore
+keystore.properties
+android/local.properties

@@ -1,6 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_ink">#17231C</color>
-    <color name="brand_paper">#F1F3EC</color>
-    <color name="brand_lime">#D7FB4F</color>
+    <color name="brand_ink">#17202A</color>
+    <color name="brand_paper">#F5F6F8</color>
+    <color name="brand_accent">#2556D8</color>
+    <!-- Widget glacier glass: cool frost, blue-white refraction, then a mint lower wash. -->
+    <color name="widget_glass_contour">#80A9BCD0</color>
+    <color name="widget_glass_top">#F5FFFFFF</color>
+    <color name="widget_glass_bottom">#EDE6F0FA</color>
+    <color name="widget_glass_compact_top">#F7FFFFFF</color>
+    <color name="widget_glass_compact_bottom">#F2E8F1FA</color>
+    <color name="widget_glass_blue_wash">#70D7E8FF</color>
+    <color name="widget_glass_mint_wash">#59CDEFE3</color>
+    <color name="widget_glass_wash_clear">#00E6F1FF</color>
+    <color name="widget_glass_rim">#B3FFFFFF</color>
+    <color name="widget_glass_lip_top">#00A3BBD1</color>
+    <color name="widget_glass_lip_bottom">#3DA3BBD1</color>
+    <color name="widget_action_contour">#995574EC</color>
+    <color name="widget_action_top">#FF2F5ED8</color>
+    <color name="widget_action_bottom">#FF1C42B5</color>
+    <color name="widget_action_rim">#66FFFFFF</color>
+    <color name="widget_action_sheen">#1AFFFFFF</color>
+    <color name="widget_action_sheen_clear">#00FFFFFF</color>
+    <!-- Dark glacier glass: deep blue-graphite frost with an icy rim. -->
+    <color name="widget_dark_contour">#8092B5D6</color>
+    <color name="widget_dark_top">#F2172538</color>
+    <color name="widget_dark_bottom">#EB0D1827</color>
+    <color name="widget_dark_compact_top">#F7192A3E</color>
+    <color name="widget_dark_compact_bottom">#F00F1D2E</color>
+    <color name="widget_dark_blue_wash">#384E83E0</color>
+    <color name="widget_dark_mint_wash">#303FAF91</color>
+    <color name="widget_dark_wash_clear">#004E83E0</color>
+    <color name="widget_dark_rim">#70D5E6FF</color>
+    <color name="widget_dark_lip_top">#0008121E</color>
+    <color name="widget_dark_lip_bottom">#5908121E</color>
+    <color name="widget_dark_action_contour">#9986A9FF</color>
+    <color name="widget_dark_action_top">#FF2756CF</color>
+    <color name="widget_dark_action_bottom">#FF17358F</color>
+    <color name="widget_dark_action_rim">#66D6E4FF</color>
+    <color name="widget_dark_action_sheen">#1FFFFFFF</color>
+    <color name="widget_dark_action_sheen_clear">#00FFFFFF</color>
 </resources>

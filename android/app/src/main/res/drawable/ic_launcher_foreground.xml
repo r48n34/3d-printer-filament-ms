@@ -4,15 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- A top-down filament spool with a lime flange and a paper-coloured core. -->
     <path
-        android:fillColor="#D7FB4F"
-        android:fillType="evenOdd"
-        android:pathData="M54,54m-28,0a28,28 0,1 0,56 0a28,28 0,1 0,-56 0M54,54m-19,0a19,19 0,1 0,38 0a19,19 0,1 0,-38 0" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,29h44v8h-44zM32,71h44v8h-44z" />
     <path
-        android:fillColor="#FBFCF8"
-        android:pathData="M54,54m-9,0a9,9 0,1 0,18 0a9,9 0,1 0,-18 0" />
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:pathData="M38,37h32v34h-32z" />
     <path
-        android:fillColor="#17231C"
-        android:pathData="M54,54m-4,0a4,4 0,1 0,8 0a4,4 0,1 0,-8 0" />
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4"
+        android:pathData="M42,45h24M42,54h24M42,63h24" />
 </vector>

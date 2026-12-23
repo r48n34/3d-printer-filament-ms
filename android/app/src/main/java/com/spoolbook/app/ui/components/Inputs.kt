@@ -45,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -87,7 +86,7 @@ fun SpoolbookTextField(
         supportingText = error?.let { message -> { Text(message) } },
         singleLine = singleLine,
         minLines = minLines,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(8.dp),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = keyboardActions,
     )
@@ -117,16 +116,17 @@ fun PickerField(
             onClick = onClick,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(8.dp),
             color = colors.surface,
             contentColor = colors.onSurface,
             border = BorderStroke(1.dp, if (error != null) colors.error else colors.outlineVariant),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 13.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (leadingIcon != null) {
@@ -136,7 +136,7 @@ fun PickerField(
                 Text(
                     text = value.ifBlank { placeholder },
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = if (value.isBlank()) colors.onSurfaceVariant.copy(alpha = 0.65f) else colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -170,18 +170,20 @@ fun SpoolPickerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
         ) {
             Column(modifier = Modifier.padding(top = 20.dp, bottom = 12.dp)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 10.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -202,13 +204,14 @@ fun SpoolPickerDialog(
                         items(spools, key = { it.id }) { spool ->
                             val selected = spool.id == selectedId
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(spool) }
-                                    .padding(horizontal = 20.dp, vertical = 11.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSelect(spool) }
+                                        .padding(horizontal = 18.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                SpoolColorSwatch(color = spool.color, size = 42.dp, corner = 13.dp)
+                                SpoolColorSwatch(color = spool.color, size = 32.dp)
                                 Spacer(Modifier.width(13.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -240,7 +243,11 @@ fun SpoolPickerDialog(
                                         modifier = Modifier.size(26.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                                        Icon(
+                                            Icons.Outlined.Check,
+                                            contentDescription = "Selected",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
                                     }
                                 }
                             }
@@ -265,18 +272,20 @@ fun OptionPickerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 28.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
         ) {
             Column(modifier = Modifier.padding(top = 20.dp, bottom = 10.dp)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 10.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -289,10 +298,11 @@ fun OptionPickerDialog(
                     options.forEach { (value, label) ->
                         val selected = value == selectedValue
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(value) }
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(value) }
+                                    .padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -320,13 +330,23 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = true,
+    errorMessage: String? = null,
+    confirmEnabled: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
-        text = { Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        text = {
+            Column {
+                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (errorMessage != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(errorMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = onConfirm, enabled = confirmEnabled) {
                 Text(
                     confirmLabel,
                     color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -337,7 +357,7 @@ fun ConfirmDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         },
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(16.dp),
         containerColor = MaterialTheme.colorScheme.surface,
     )
 }
@@ -359,9 +379,10 @@ fun DatePickerField(
         trailingIcon = Icons.Outlined.CalendarMonth,
     )
     if (showPicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
+        val pickerState =
+            rememberDatePickerState(
+                initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            )
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
             confirmButton = {
@@ -375,9 +396,10 @@ fun DatePickerField(
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) { Text("Cancel") }
             },
-            colors = androidx.compose.material3.DatePickerDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
+            colors =
+                androidx.compose.material3.DatePickerDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
         ) {
             DatePicker(state = pickerState, showModeToggle = false)
         }
@@ -403,9 +425,10 @@ fun OptionalDatePickerField(
     )
     if (showPicker) {
         val initial = date ?: LocalDate.now()
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
+        val pickerState =
+            rememberDatePickerState(
+                initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            )
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
             confirmButton = {
@@ -419,9 +442,10 @@ fun OptionalDatePickerField(
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) { Text("Cancel") }
             },
-            colors = androidx.compose.material3.DatePickerDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
+            colors =
+                androidx.compose.material3.DatePickerDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
         ) {
             DatePicker(state = pickerState, showModeToggle = false)
         }
@@ -448,7 +472,7 @@ fun TimePickerField(
     if (showPicker) {
         val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
         Dialog(onDismissRequest = { showPicker = false }) {
-            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

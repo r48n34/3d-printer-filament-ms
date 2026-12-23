@@ -10,22 +10,35 @@ object WidgetIntents {
 
     /** Opens a specific spool's detail and ledger page. */
     const val ACTION_OPEN_SPOOL = "com.spoolbook.app.action.OPEN_SPOOL"
+
+    /** Returns to the inventory shelf, closing screens above it. */
+    const val ACTION_OPEN_INVENTORY = "com.spoolbook.app.action.OPEN_INVENTORY"
 }
 
 /** A validated navigation request delivered by a widget tap. */
 sealed interface WidgetRequest {
     data object LogPrintAny : WidgetRequest
 
-    data class LogPrint(val spoolId: String) : WidgetRequest
+    data object OpenInventory : WidgetRequest
 
-    data class OpenSpool(val spoolId: String) : WidgetRequest
+    data class LogPrint(
+        val spoolId: String,
+    ) : WidgetRequest
+
+    data class OpenSpool(
+        val spoolId: String,
+    ) : WidgetRequest
 }
 
-fun parseWidgetRequest(action: String?, spoolId: String?): WidgetRequest? {
+fun parseWidgetRequest(
+    action: String?,
+    spoolId: String?,
+): WidgetRequest? {
     val id = spoolId?.takeIf { it.isNotBlank() }
     return when (action) {
         WidgetIntents.ACTION_LOG_PRINT -> id?.let(WidgetRequest::LogPrint) ?: WidgetRequest.LogPrintAny
         WidgetIntents.ACTION_OPEN_SPOOL -> id?.let(WidgetRequest::OpenSpool)
+        WidgetIntents.ACTION_OPEN_INVENTORY -> WidgetRequest.OpenInventory
         else -> null
     }
 }

@@ -16,13 +16,13 @@ export function EmptyState({
 }: EmptyStateProps) {
     return (
         <div className="empty-state">
-            <span className="empty-state-icon" aria-hidden="true">
-                <IconDisc size={29} stroke={1.6} />
+            <span className="empty-state-mark" aria-hidden="true">
+                <IconDisc size={22} stroke={1.7} />
             </span>
             <h2>{title}</h2>
             <p>{description}</p>
             {actionLabel && onAction ? (
-                <Button mt="xs" onClick={onAction}>
+                <Button mt="sm" onClick={onAction}>
                     {actionLabel}
                 </Button>
             ) : null}

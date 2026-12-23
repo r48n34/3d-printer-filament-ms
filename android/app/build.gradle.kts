@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ktlint)
 }
 
 android {
@@ -14,8 +15,8 @@ android {
         applicationId = "com.spoolbook.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -49,12 +50,23 @@ android {
 }
 
 ksp {
-    arg("room.schemaLocation", project.layout.projectDirectory.dir("schemas").asFile.path)
+    arg(
+        "room.schemaLocation",
+        project.layout.projectDirectory
+            .dir("schemas")
+            .asFile.path,
+    )
+}
+
+ktlint {
+    version.set(libs.versions.ktlint.get())
+    android.set(true)
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

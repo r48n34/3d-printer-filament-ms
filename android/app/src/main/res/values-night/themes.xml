@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Spoolbook.Base" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0F1611</item>
+    <style name="Theme.Spoolbook.Base" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">#0E131B</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">@color/brand_lime</item>
+        <item name="android:colorAccent">@color/brand_accent</item>
     </style>
     <style name="Theme.Spoolbook" parent="Theme.Spoolbook.Base" />
 </resources>

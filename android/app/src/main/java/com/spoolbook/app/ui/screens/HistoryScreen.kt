@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,20 +20,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Print
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,26 +51,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.spoolbook.app.R
 import com.spoolbook.app.domain.ActivityItem
 import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.EntryType
 import com.spoolbook.app.domain.HistoryFilter
-import com.spoolbook.app.domain.buildActivities
-import com.spoolbook.app.domain.buildLedger
 import com.spoolbook.app.domain.filterHistory
 import com.spoolbook.app.domain.formatGramsCompact
 import com.spoolbook.app.ui.InventoryViewModel
 import com.spoolbook.app.ui.components.AppTab
+import com.spoolbook.app.ui.components.BrandTopBar
+import com.spoolbook.app.ui.components.CompactFilterButton
+import com.spoolbook.app.ui.components.CompactSearchField
+import com.spoolbook.app.ui.components.ConfirmDialog
 import com.spoolbook.app.ui.components.EmptyState
 import com.spoolbook.app.ui.components.FilterChipButton
+import com.spoolbook.app.ui.components.GlassSheetHandle
+import com.spoolbook.app.ui.components.GlassSurface
 import com.spoolbook.app.ui.components.LoadingScreen
 import com.spoolbook.app.ui.components.MessageBanner
 import com.spoolbook.app.ui.components.OptionalDatePickerField
 import com.spoolbook.app.ui.components.PickerField
-import com.spoolbook.app.ui.components.ScreenTopBar
+import com.spoolbook.app.ui.components.PrimaryActionButton
 import com.spoolbook.app.ui.components.SpoolPickerDialog
 import com.spoolbook.app.ui.components.SpoolbookBottomBar
 import com.spoolbook.app.ui.components.SurfaceCard
@@ -75,25 +86,31 @@ import com.spoolbook.app.ui.components.formatDateTime
 import com.spoolbook.app.ui.components.formatPrintDetail
 import com.spoolbook.app.ui.components.formatPrintUsage
 import com.spoolbook.app.ui.components.formatSignedGrams
-import com.spoolbook.app.ui.theme.BrandInk
-import com.spoolbook.app.ui.theme.BrandLime
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     viewModel: InventoryViewModel,
     onOpenInventory: () -> Unit,
+    onOpenData: () -> Unit,
     onEditPrint: (String) -> Unit,
     onEditAdjustment: (String) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val snapshot by viewModel.inventory.collectAsState()
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     var query by rememberSaveable { mutableStateOf("") }
     var typeName by rememberSaveable { mutableStateOf<String?>(null) }
     var spoolId by rememberSaveable { mutableStateOf<String?>(null) }
     var fromIso by rememberSaveable { mutableStateOf<String?>(null) }
     var toIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var appliedTypeName by rememberSaveable { mutableStateOf<String?>(null) }
+    var appliedSpoolId by rememberSaveable { mutableStateOf<String?>(null) }
+    var appliedFromIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var appliedToIso by rememberSaveable { mutableStateOf<String?>(null) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showSpoolPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ActivityItem?>(null) }
@@ -101,35 +118,34 @@ fun HistoryScreen(
     var feedback by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val current = snapshot ?: run {
-        LoadingScreen()
-        return
-    }
-    val activities = remember(current.prints, current.adjustments) {
-        buildActivities(current.prints, current.adjustments)
-    }
-    val spoolsById = remember(current.spools) { current.spools.associateBy { it.id } }
-    val sortedSpools = remember(current.spools) { current.spools.sortedBy { it.name.lowercase() } }
-    val activityEffects = remember(current.prints, current.adjustments, current.spools) {
-        val printsBySpool = current.prints.groupBy { it.spoolId }
-        val adjustmentsBySpool = current.adjustments.groupBy { it.spoolId }
-        current.spools.flatMap { spool ->
-            buildLedger(spool, printsBySpool[spool.id].orEmpty(), adjustmentsBySpool[spool.id].orEmpty()).entries
-        }.associate { "${it.activity.type}:${it.activity.id}" to it.effectG }
-    }
+    val current =
+        snapshot ?: run {
+            LoadingScreen()
+            return
+        }
+    val activities = current.activitiesNewestFirst
+    val spoolsById = current.spoolsById
+    val sortedSpools = current.spoolsByName
+    val activityEffects = current.activityEffects
 
-    val selectedType = typeName?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
-    val fromDate = fromIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    val toDate = toIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    val hasAdvancedFilters = spoolId != null || fromDate != null || toDate != null
-    val isFiltered = query.isNotBlank() || selectedType != null || hasAdvancedFilters
-    val dateRangeInvalid = fromDate != null && toDate != null && fromDate.isAfter(toDate)
-    val filtered = remember(activities, query, selectedType, spoolId, fromDate, toDate) {
-        filterHistory(activities, HistoryFilter(search = query, type = selectedType, spoolId = spoolId, fromDate = fromDate, toDate = toDate))
-    }
-    val selectedSpoolName = spoolId?.let { spoolsById[it]?.name ?: "Unavailable spool" }
-    val advancedCount = listOfNotNull(spoolId, fromDate, toDate).size
-    val otherFilterCount = listOfNotNull(selectedType, if (query.isNotBlank()) query else null).size
+    val selectedType = appliedTypeName?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
+    val fromDate = appliedFromIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val toDate = appliedToIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val filterCount = listOfNotNull(selectedType, appliedSpoolId, fromDate, toDate).size
+    val isFiltered = query.isNotBlank() || filterCount > 0
+    val filtered =
+        remember(activities, query, selectedType, appliedSpoolId, fromDate, toDate) {
+            filterHistory(
+                activities,
+                HistoryFilter(search = query, type = selectedType, spoolId = appliedSpoolId, fromDate = fromDate, toDate = toDate),
+            )
+        }
+    val draftType = typeName?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
+    val draftFromDate = fromIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val draftToDate = toIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val dateRangeInvalid = draftFromDate != null && draftToDate != null && draftFromDate.isAfter(draftToDate)
+    val draftSpoolName = spoolId?.let { spoolsById[it]?.name ?: stringResource(R.string.unavailable_spool) }
+    val hasDraftFilters = typeName != null || spoolId != null || fromIso != null || toIso != null
 
     fun clearAllFilters() {
         query = ""
@@ -137,203 +153,266 @@ fun HistoryScreen(
         spoolId = null
         fromIso = null
         toIso = null
+        appliedTypeName = null
+        appliedSpoolId = null
+        appliedFromIso = null
+        appliedToIso = null
+    }
+
+    fun discardDraftFilters() {
+        typeName = appliedTypeName
+        spoolId = appliedSpoolId
+        fromIso = appliedFromIso
+        toIso = appliedToIso
+    }
+
+    fun clearDraftFilters() {
+        typeName = null
+        spoolId = null
+        fromIso = null
+        toIso = null
+    }
+
+    fun applyFilters() {
+        if (dateRangeInvalid) return
+        appliedTypeName = typeName
+        appliedSpoolId = spoolId
+        appliedFromIso = fromIso
+        appliedToIso = toIso
         showFilters = false
     }
-    val entryNoun = if (activities.size == 1) "entry" else "entries"
-    val spoolNoun = if (current.spools.size == 1) "spool" else "spools"
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ScreenTopBar(title = "History") },
-        bottomBar = {
-            SpoolbookBottomBar(
-                selected = AppTab.HISTORY,
-                onSelect = { if (it == AppTab.INVENTORY) onOpenInventory() },
-            )
-        },
-    ) { inner ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Text(
-                    text = "Every spool has a story.",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (isFiltered) {
-                        if (filtered.isEmpty()) {
-                            "No entries match your filters."
-                        } else {
-                            "${filtered.size} of ${activities.size} $entryNoun ${if (filtered.size == 1) "matches" else "match"} your filters."
-                        }
-                    } else {
-                        "${activities.size} $entryNoun across ${current.spools.size} $spoolNoun."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-            if (feedback != null || errorMessage != null) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = { BrandTopBar(onOpenSettings = onOpenSettings) },
+            snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = 72.dp)) },
+        ) { inner ->
+            LazyColumn(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(inner),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        feedback?.let { MessageBanner(it) }
-                        errorMessage?.let { MessageBanner(it, isError = true) }
-                    }
-                }
-            }
-            if (activities.isNotEmpty()) {
-                item {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Search history") },
-                        placeholder = { Text("Project or reason") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        trailingIcon = if (query.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Clear search")
-                                }
-                            }
-                        } else null,
-                        shape = RoundedCornerShape(18.dp),
+                    Text(
+                        stringResource(R.string.tab_history),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                 }
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChipButton("All entries", selectedType == null) { typeName = null }
-                        FilterChipButton("Prints", selectedType == EntryType.PRINT) {
-                            typeName = if (selectedType == EntryType.PRINT) null else EntryType.PRINT.name
-                        }
-                        FilterChipButton("Adjustments", selectedType == EntryType.ADJUSTMENT) {
-                            typeName = if (selectedType == EntryType.ADJUSTMENT) null else EntryType.ADJUSTMENT.name
+                if (feedback != null || errorMessage != null) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            feedback?.let { MessageBanner(it) }
+                            errorMessage?.let { MessageBanner(it, isError = true) }
                         }
                     }
                 }
-                item {
+                if (activities.isNotEmpty()) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CompactSearchField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = stringResource(R.string.search_activity),
+                                modifier = Modifier.weight(1f),
+                            )
+                            CompactFilterButton(
+                                activeCount = filterCount,
+                                onClick = {
+                                    discardDraftFilters()
+                                    showFilters = true
+                                },
+                            )
+                        }
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                if (isFiltered) {
+                                    stringResource(R.string.showing_results, filtered.size, activities.size)
+                                } else {
+                                    pluralStringResource(R.plurals.entry_count, activities.size, activities.size)
+                                },
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (isFiltered) {
+                                TextButton(onClick = ::clearAllFilters) {
+                                    Text(stringResource(R.string.clear_filters), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+                when {
+                    activities.isEmpty() ->
+                        item {
+                            EmptyState(
+                                icon = Icons.Outlined.History,
+                                title = stringResource(R.string.no_activity_title),
+                                message = stringResource(R.string.no_activity_message),
+                                actionLabel = stringResource(R.string.back_to_inventory),
+                                onAction = onOpenInventory,
+                            )
+                        }
+                    filtered.isEmpty() ->
+                        item {
+                            EmptyState(
+                                icon = Icons.Outlined.Search,
+                                title = stringResource(R.string.no_matching_activity),
+                                message = stringResource(R.string.try_another_search),
+                                actionLabel = stringResource(R.string.clear_filters),
+                                onAction = ::clearAllFilters,
+                            )
+                        }
+                    else ->
+                        items(filtered, key = { "${it.type}:${it.id}" }) { item ->
+                            HistoryEntryCard(
+                                item = item,
+                                spoolName = spoolsById[item.spoolId]?.name,
+                                effectG = activityEffects["${item.type}:${item.id}"] ?: 0.0,
+                                enabled = !working,
+                                onEdit = {
+                                    feedback = null
+                                    errorMessage = null
+                                    when (item.type) {
+                                        EntryType.PRINT -> onEditPrint(item.id)
+                                        EntryType.ADJUSTMENT -> onEditAdjustment(item.id)
+                                    }
+                                },
+                                onDelete = {
+                                    feedback = null
+                                    errorMessage = null
+                                    pendingDelete = item
+                                },
+                            )
+                        }
+                }
+            }
+        }
+        SpoolbookBottomBar(
+            selected = AppTab.HISTORY,
+            onSelect = {
+                when (it) {
+                    AppTab.INVENTORY -> onOpenInventory()
+                    AppTab.HISTORY -> Unit
+                    AppTab.DATA -> onOpenData()
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+
+    if (showFilters) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                discardDraftFilters()
+                showFilters = false
+            },
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = {},
+        ) {
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    GlassSheetHandle()
+                    Text(
+                        stringResource(R.string.filters),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.type),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChipButton(stringResource(R.string.all_entries), draftType == null) { typeName = null }
+                        FilterChipButton(stringResource(R.string.prints), draftType == EntryType.PRINT) {
+                            typeName = if (draftType == EntryType.PRINT) null else EntryType.PRINT.name
+                        }
+                        FilterChipButton(stringResource(R.string.adjustments), draftType == EntryType.ADJUSTMENT) {
+                            typeName = if (draftType == EntryType.ADJUSTMENT) null else EntryType.ADJUSTMENT.name
+                        }
+                    }
+                    PickerField(
+                        label = stringResource(R.string.spool),
+                        value = draftSpoolName.orEmpty(),
+                        placeholder = stringResource(R.string.all_spools),
+                        onClick = { showSpoolPicker = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OptionalDatePickerField(
+                            label = stringResource(R.string.from_date),
+                            date = draftFromDate,
+                            onDateSelected = { fromIso = it.toString() },
+                            modifier = Modifier.weight(1f),
+                        )
+                        OptionalDatePickerField(
+                            label = stringResource(R.string.to_date),
+                            date = draftToDate,
+                            onDateSelected = { toIso = it.toString() },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (dateRangeInvalid) {
+                        Text(
+                            text = stringResource(R.string.date_range_error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (fromIso != null || toIso != null) {
+                        TextButton(onClick = {
+                            fromIso = null
+                            toIso = null
+                        }) {
+                            Text(stringResource(R.string.any_dates))
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        FilterChipButton(
-                            label = if (advancedCount > 0) "Spool & dates · $advancedCount" else "Spool & dates",
-                            selected = showFilters || hasAdvancedFilters,
-                            onClick = { showFilters = !showFilters },
+                        if (hasDraftFilters) {
+                            TextButton(onClick = ::clearDraftFilters) { Text(stringResource(R.string.clear)) }
+                        }
+                        PrimaryActionButton(
+                            text = stringResource(R.string.done),
+                            onClick = ::applyFilters,
+                            modifier = Modifier.weight(1f),
+                            enabled = !dateRangeInvalid,
                         )
-                        if (isFiltered) {
-                            TextButton(onClick = ::clearAllFilters) { Text("Clear filters") }
-                        }
                     }
-                }
-                if (showFilters || hasAdvancedFilters) {
-                    item {
-                        SurfaceCard {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
-                                    Text("Narrow the timeline", style = MaterialTheme.typography.titleMedium)
-                                }
-                                PickerField(
-                                    label = "Spool",
-                                    value = selectedSpoolName.orEmpty(),
-                                    placeholder = "All spools",
-                                    onClick = { showSpoolPicker = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    leadingIcon = Icons.Outlined.History,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    OptionalDatePickerField(
-                                        label = "From",
-                                        date = fromDate,
-                                        onDateSelected = { fromIso = it.toString() },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    OptionalDatePickerField(
-                                        label = "To",
-                                        date = toDate,
-                                        onDateSelected = { toIso = it.toString() },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                if (dateRangeInvalid) {
-                                    Text(
-                                        text = "The start date is after the end date.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                }
-                                if (fromDate != null || toDate != null) {
-                                    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                        TextButton(onClick = { fromIso = null; toIso = null }) {
-                                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(17.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Any dates")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            when {
-                activities.isEmpty() -> item {
-                    EmptyState(
-                        icon = Icons.Outlined.History,
-                        title = "No history yet",
-                        message = "Log a print or adjust a spool balance and it will show up here, newest first.",
-                        actionLabel = "Back to inventory",
-                        onAction = onOpenInventory,
-                    )
-                }
-                filtered.isEmpty() -> item {
-                    EmptyState(
-                        icon = Icons.Outlined.Search,
-                        title = "No matching entries",
-                        message = "Try a different search, spool, date range, or entry type.",
-                        actionLabel = "Clear filters",
-                        onAction = ::clearAllFilters,
-                    )
-                }
-                else -> items(filtered, key = { "${it.type}:${it.id}" }) { item ->
-                    HistoryEntryCard(
-                        item = item,
-                        spoolName = spoolsById[item.spoolId]?.name,
-                        effectG = activityEffects["${item.type}:${item.id}"] ?: 0.0,
-                        enabled = !working,
-                        onEdit = {
-                            feedback = null
-                            errorMessage = null
-                            when (item.type) {
-                                EntryType.PRINT -> onEditPrint(item.id)
-                                EntryType.ADJUSTMENT -> onEditAdjustment(item.id)
-                            }
-                        },
-                        onDelete = {
-                            feedback = null
-                            errorMessage = null
-                            pendingDelete = item
-                        },
-                    )
                 }
             }
         }
@@ -341,7 +420,7 @@ fun HistoryScreen(
 
     if (showSpoolPicker) {
         SpoolPickerDialog(
-            title = "Filter by spool",
+            title = stringResource(R.string.filter_by_spool),
             spools = sortedSpools,
             selectedId = spoolId,
             onSelect = {
@@ -353,35 +432,39 @@ fun HistoryScreen(
     }
 
     pendingDelete?.let { target ->
-        val title = if (target.type == EntryType.PRINT) {
-            "Delete this print?"
-        } else {
-            "Delete this adjustment?"
-        }
-        val titleText = if (target.type == EntryType.PRINT) {
-            target.projectName ?: "Print entry"
-        } else {
-            target.reason ?: "Adjustment entry"
-        }
-        com.spoolbook.app.ui.components.ConfirmDialog(
-            title = title,
-            message = "\"$titleText\" will be removed from ${spoolsById[target.spoolId]?.name ?: "the spool"} and its balance will be recalculated.",
-            confirmLabel = "Delete entry",
+        val titleText =
+            if (target.type == EntryType.PRINT) {
+                target.projectName ?: stringResource(R.string.print_entry)
+            } else {
+                target.reason ?: stringResource(R.string.adjustment_entry)
+            }
+        val deletedMessage = stringResource(R.string.entry_deleted)
+        val deleteFailedMessage = stringResource(R.string.delete_entry_failed)
+        ConfirmDialog(
+            title = stringResource(R.string.delete_entry_title),
+            message =
+                stringResource(
+                    R.string.delete_entry_message,
+                    titleText,
+                    spoolsById[target.spoolId]?.name ?: stringResource(R.string.spool),
+                ),
+            confirmLabel = stringResource(R.string.delete),
             destructive = true,
             onConfirm = {
                 pendingDelete = null
                 scope.launch {
                     working = true
-                    val result = when (target.type) {
-                        EntryType.PRINT -> viewModel.deletePrint(target.id)
-                        EntryType.ADJUSTMENT -> viewModel.deleteAdjustment(target.id)
-                    }
+                    val result = viewModel.deleteHistoryEntry(target)
                     working = false
-                    result.onSuccess {
-                        feedback = if (target.type == EntryType.PRINT) "Print deleted." else "Adjustment deleted."
-                    }.onFailure {
-                        errorMessage = it.message ?: "Couldn't delete that entry."
-                    }
+                    result
+                        .onSuccess {
+                            feedback = deletedMessage
+                            snackbarHostState.showSnackbar(deletedMessage)
+                        }.onFailure {
+                            val message = it.message ?: deleteFailedMessage
+                            errorMessage = message
+                            snackbarHostState.showSnackbar(message)
+                        }
                 }
             },
             onDismiss = { pendingDelete = null },
@@ -398,90 +481,104 @@ private fun HistoryEntryCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    var menuOpen by remember { mutableStateOf(false) }
     val isPrint = item.type == EntryType.PRINT
     val title = if (isPrint) item.projectName.orEmpty() else item.reason.orEmpty()
-    val detail = if (isPrint) {
-        formatPrintDetail(item.quantity ?: 0, item.gramsPerItem ?: 0.0)
-    } else if (item.adjustmentKind == AdjustmentKind.SET) {
-        "${adjustmentKindLabel(item.adjustmentKind)} to ${formatGramsCompact(item.amountG ?: 0.0)}"
-    } else {
-        adjustmentKindLabel(item.adjustmentKind)
-    }
+    val detail =
+        if (isPrint) {
+            formatPrintDetail(item.quantity ?: 0, item.gramsPerItem ?: 0.0)
+        } else if (item.adjustmentKind == AdjustmentKind.SET) {
+            "${adjustmentKindLabel(item.adjustmentKind)} to ${formatGramsCompact(item.amountG ?: 0.0)}"
+        } else {
+            adjustmentKindLabel(item.adjustmentKind)
+        }
     SurfaceCard {
-        Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier
-                        .size(36.dp),
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isPrint) colors.primaryContainer else colors.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (isPrint) Icons.Outlined.Print else Icons.Outlined.Tune,
                         contentDescription = null,
-                        tint = if (isPrint) BrandInk else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
+                        tint = if (isPrint) colors.primary else colors.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(11.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = detail,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (isPrint) formatPrintUsage(-effectG) else formatSignedGrams(effectG),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = when {
-                        effectG > 0.0 -> MaterialTheme.colorScheme.primary
-                        effectG < 0.0 -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = if (effectG > 0.0) colors.secondary else colors.onSurface,
                 )
+                Box {
+                    IconButton(onClick = { menuOpen = true }, enabled = enabled) {
+                        Icon(
+                            Icons.Outlined.MoreVert,
+                            contentDescription = stringResource(R.string.entry_actions),
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit)) },
+                            onClick = {
+                                menuOpen = false
+                                onEdit()
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete), color = colors.error) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.error) },
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(7.dp))
             Text(
-                text = "${formatDateTime(item.occurredAt)} · ${spoolName ?: "Unknown spool"}",
+                text = "${formatDateTime(item.occurredAt)} · ${spoolName ?: stringResource(R.string.unknown_spool)}",
+                modifier = Modifier.padding(start = 43.dp, end = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
             )
             if (!item.notes.isNullOrBlank()) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(5.dp))
                 Text(
                     text = item.notes,
+                    modifier = Modifier.padding(start = 43.dp, end = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.onSurface,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onEdit, enabled = enabled, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Edit")
-                }
-                TextButton(onClick = onDelete, enabled = enabled, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.width(5.dp))
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
             }
         }
     }

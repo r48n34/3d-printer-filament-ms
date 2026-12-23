@@ -39,6 +39,9 @@ interface PrintDao {
     @Query("SELECT * FROM prints ORDER BY createdAt, id")
     suspend fun getAll(): List<PrintEntity>
 
+    @Query("SELECT * FROM prints WHERE id = :id")
+    suspend fun findById(id: String): PrintEntity?
+
     @Upsert
     suspend fun upsert(print: PrintEntity)
 
@@ -59,6 +62,9 @@ interface AdjustmentDao {
 
     @Query("SELECT * FROM adjustments ORDER BY createdAt, id")
     suspend fun getAll(): List<AdjustmentEntity>
+
+    @Query("SELECT * FROM adjustments WHERE id = :id")
+    suspend fun findById(id: String): AdjustmentEntity?
 
     @Upsert
     suspend fun upsert(adjustment: AdjustmentEntity)

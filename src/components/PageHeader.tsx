@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 interface PageHeaderProps {
     title: string;
-    description: string;
+    description?: ReactNode;
     actions?: ReactNode;
 }
 
@@ -11,7 +11,9 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
         <header className="page-header">
             <div className="page-heading">
                 <h1 className="page-title">{title}</h1>
-                <p className="page-description">{description}</p>
+                {description ? (
+                    <div className="page-description">{description}</div>
+                ) : null}
             </div>
             {actions ? (
                 <div className="page-header-actions">{actions}</div>

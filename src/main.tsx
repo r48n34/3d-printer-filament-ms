@@ -12,40 +12,49 @@ import App from "./App";
 
 import "./index.css";
 import "./App.css";
-import "./detail-history.css";
 import { registerServiceWorker } from "./pwa";
 
 const theme = createTheme({
-    primaryColor: "copper",
-    primaryShade: 7,
+    primaryColor: "cobalt",
+    primaryShade: 6,
     colors: {
-        copper: [
-            "#eff6ef",
-            "#e1eee2",
-            "#c6dfca",
-            "#a4cdae",
-            "#7bb490",
-            "#559a77",
-            "#327e60",
-            "#21664d",
-            "#174f3c",
-            "#123e30",
+        cobalt: [
+            "#f1f5ff",
+            "#e2eaff",
+            "#c8d8ff",
+            "#a4beff",
+            "#7c9df5",
+            "#537ee9",
+            "#2556d8",
+            "#1c46bb",
+            "#183a97",
+            "#172f76",
         ],
     },
     defaultRadius: "md",
     fontFamily:
         '"Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontFamilyMonospace:
+        '"Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif',
     headings: {
         fontFamily:
-            '"Bricolage Grotesque", "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif',
+            '"Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif',
         fontWeight: "650",
     },
     components: {
         Button: { defaultProps: { radius: "md" } },
+        ActionIcon: { defaultProps: { radius: "md" } },
         Modal: {
             defaultProps: {
-                radius: "24px",
-                overlayProps: { backgroundOpacity: 0.55, blur: 3 },
+                radius: "16px",
+                centered: true,
+                overlayProps: { backgroundOpacity: 0.36, blur: 3 },
+            },
+        },
+        Drawer: {
+            defaultProps: {
+                position: "right",
+                overlayProps: { backgroundOpacity: 0.3, blur: 2 },
             },
         },
         Notifications: { defaultProps: { radius: "md" } },

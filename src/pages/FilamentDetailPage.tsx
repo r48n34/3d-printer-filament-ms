@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Menu, Skeleton, Tooltip } from "@mantine/core";
+import { ActionIcon, Button, Menu, Skeleton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
@@ -6,25 +6,24 @@ import {
     IconAdjustmentsHorizontal,
     IconArchive,
     IconArrowLeft,
-    IconArrowUpRight,
-    IconCalendar,
-    IconCoin,
-    IconDisc,
+    IconArrowRight,
     IconDots,
     IconEdit,
-    IconPalette,
     IconPrinter,
     IconRestore,
-    IconScale,
     IconTrash,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { AdjustmentFormModal } from "../components/AdjustmentFormModal";
+import { AdjustmentFormDrawer } from "../components/AdjustmentFormDrawer";
+import { EmptyState } from "../components/EmptyState";
 import { PageHeader } from "../components/PageHeader";
-import { PrintFormModal } from "../components/PrintFormModal";
-import { SpoolFormModal } from "../components/SpoolFormModal";
+import { PrintFormDrawer } from "../components/PrintFormDrawer";
+import { SpoolFormDrawer } from "../components/SpoolFormDrawer";
+import { SpoolSwatch } from "../components/SpoolSwatch";
+import { StatusText, type StatusTone } from "../components/StatusText";
+import { StockMeter, type StockTone } from "../components/StockMeter";
 import { db } from "../db";
 import { useInventoryData } from "../hooks/useInventoryData";
 import type {
@@ -52,6 +51,7 @@ import {
 
 export function FilamentDetailPage() {
     const { spoolId } = useParams();
+    const navigate = useNavigate();
     const { spools, prints, adjustments, balanceBySpool, loading } =
         useInventoryData();
     const spool = spools.find(({ id }) => id === spoolId);
@@ -64,38 +64,31 @@ export function FilamentDetailPage() {
 
     if (loading) {
         return (
-            <div className="detail-page" aria-busy="true">
-                <Skeleton height={20} width={140} radius="md" />
-                <Skeleton height={68} width="52%" radius="lg" />
+            <div className="page-stack detail-page" aria-busy="true">
+                <Skeleton height={20} width={110} radius="sm" />
+                <Skeleton height={42} width="42%" radius="sm" />
                 <div className="detail-overview">
-                    <Skeleton height={430} radius={28} />
-                    <Skeleton height={430} radius={28} />
+                    <Skeleton height={292} radius={12} />
+                    <Skeleton height={292} radius={12} />
                 </div>
-                <Skeleton height={320} radius={28} />
+                <Skeleton height={260} radius={12} />
             </div>
         );
     }
 
     if (!spool) {
         return (
-            <div className="detail-page">
+            <div className="page-stack detail-page">
                 <Link to="/filaments" className="back-link">
                     <IconArrowLeft size={16} aria-hidden="true" />
-                    Filament library
+                    Filaments
                 </Link>
-                <div className="detail-missing" role="alert">
-                    <span className="empty-state-icon" aria-hidden="true">
-                        <IconDisc size={29} stroke={1.6} />
-                    </span>
-                    <h1>Filament not found</h1>
-                    <p>
-                        This spool may have been removed or the link is no
-                        longer valid.
-                    </p>
-                    <Button component={Link} to="/filaments">
-                        Back to filaments
-                    </Button>
-                </div>
+                <EmptyState
+                    title="Spool not found"
+                    description="It may have been removed, or this link is invalid."
+                    actionLabel="Back to filaments"
+                    onAction={() => navigate("/filaments")}
+                />
             </div>
         );
     }
@@ -125,20 +118,30 @@ export function FilamentDetailPage() {
     const unit = balanceParts.pop();
     const amount = balanceParts.join(" ");
     const isBelowZero = balance < 0;
-    const isAboveStart = balance > spool.initialWeightG;
     const isLow = !isBelowZero && progress < 20;
-    const stockLabel = spool.archivedAt
-        ? "Archived spool"
+    const isArchived = Boolean(spool.archivedAt);
+    const statusLabel = isArchived
+        ? "Archived"
         : isBelowZero
           ? "Below zero"
           : isLow
             ? "Running low"
             : "In stock";
-    const balanceNote = isBelowZero
-        ? `${percentLabel} of the ${formatGrams(spool.initialWeightG)} starting weight. The recorded balance is below zero.`
-        : isAboveStart
-          ? `${percentLabel} of the ${formatGrams(spool.initialWeightG)} starting weight on hand — more than the original starting weight.`
-          : `${percentLabel} of the ${formatGrams(spool.initialWeightG)} starting weight left.`;
+    const statusTone: StatusTone = isArchived
+        ? "neutral"
+        : isBelowZero
+          ? "danger"
+          : isLow
+            ? "warning"
+            : "positive";
+    const meterTone: StockTone = isArchived
+        ? "muted"
+        : isBelowZero
+          ? "danger"
+          : isLow
+            ? "warning"
+            : "accent";
+
     const openPrint = (record?: PrintRecord) => {
         setEditingPrint(record);
         printModal.open();
@@ -168,7 +171,7 @@ export function FilamentDetailPage() {
                 });
                 notifications.show({
                     color: "teal",
-                    message: `${spool.name} ${restoring ? "restored" : "archived"}.`,
+                    message: restoring ? "Spool restored." : "Spool archived.",
                 });
             },
         });
@@ -181,8 +184,8 @@ export function FilamentDetailPage() {
                 : entry.record.reason;
         modals.openConfirmModal({
             title: "Delete this activity?",
-            children: `“${label}” will be removed and this spool's balance will be recalculated.`,
-            labels: { confirm: "Delete activity", cancel: "Cancel" },
+            children: `“${label}” will be deleted and the balance recalculated.`,
+            labels: { confirm: "Delete", cancel: "Cancel" },
             confirmProps: { color: "red" },
             onConfirm: async () => {
                 if (entry.type === "print")
@@ -190,136 +193,134 @@ export function FilamentDetailPage() {
                 else await db.adjustments.delete(entry.record.id);
                 notifications.show({
                     color: "teal",
-                    message: "Activity deleted.",
+                    message: "Entry deleted.",
                 });
             },
         });
     };
 
     return (
-        <div className="detail-page">
+        <div className="page-stack detail-page">
             <Link to="/filaments" className="back-link">
                 <IconArrowLeft size={16} aria-hidden="true" />
-                Filament library
+                Filaments
             </Link>
 
             <PageHeader
                 title={spool.name}
-                description={`${getMaterialName(spool)}${spool.brand ? ` · ${spool.brand}` : ""} · Added ${formatDate(spool.createdAt)}`}
+                description={
+                    <span className="detail-meta">
+                        {getMaterialName(spool)}
+                        {spool.brand ? ` · ${spool.brand}` : ""}
+                    </span>
+                }
                 actions={
                     <>
-                        <Button
-                            variant="default"
-                            leftSection={<IconEdit size={17} />}
-                            onClick={editModal.open}
-                        >
-                            Edit
-                        </Button>
-                        <Button
-                            variant="default"
-                            leftSection={
-                                <IconAdjustmentsHorizontal size={17} />
-                            }
-                            onClick={() => openAdjustment()}
-                            disabled={Boolean(spool.archivedAt)}
-                        >
-                            Adjust stock
-                        </Button>
-                        <Button
-                            leftSection={<IconPrinter size={17} />}
-                            onClick={() => openPrint()}
-                            disabled={Boolean(spool.archivedAt)}
-                        >
-                            Add print
-                        </Button>
+                        {!isArchived ? (
+                            <>
+                                <Button
+                                    variant="default"
+                                    leftSection={
+                                        <IconAdjustmentsHorizontal size={17} />
+                                    }
+                                    onClick={() => openAdjustment()}
+                                >
+                                    Adjust stock
+                                </Button>
+                                <Button
+                                    leftSection={<IconPrinter size={17} />}
+                                    onClick={() => openPrint()}
+                                >
+                                    Log print
+                                </Button>
+                            </>
+                        ) : null}
+                        <Menu position="bottom-end" shadow="md" width={180}>
+                            <Menu.Target>
+                                <ActionIcon
+                                    variant="default"
+                                    size="lg"
+                                    aria-label="More spool actions"
+                                >
+                                    <IconDots size={18} />
+                                </ActionIcon>
+                            </Menu.Target>
+                            <Menu.Dropdown>
+                                <Menu.Item
+                                    leftSection={<IconEdit size={16} />}
+                                    onClick={editModal.open}
+                                >
+                                    Edit spool
+                                </Menu.Item>
+                                <Menu.Item
+                                    leftSection={
+                                        isArchived ? (
+                                            <IconRestore size={16} />
+                                        ) : (
+                                            <IconArchive size={16} />
+                                        )
+                                    }
+                                    onClick={toggleArchive}
+                                >
+                                    {isArchived
+                                        ? "Restore spool"
+                                        : "Archive spool"}
+                                </Menu.Item>
+                            </Menu.Dropdown>
+                        </Menu>
                     </>
                 }
             />
 
-            {spool.archivedAt ? (
-                <div className="archive-notice" role="status">
-                    <span className="archive-notice-icon" aria-hidden="true">
-                        <IconArchive size={19} />
-                    </span>
-                    <div className="archive-notice-copy">
-                        <strong>This spool is archived</strong>
-                        <p>
-                            Restore it before adding prints or stock
-                            adjustments.
-                        </p>
-                    </div>
+            {isArchived ? (
+                <div className="inline-notice" role="status">
+                    <IconArchive size={18} aria-hidden="true" />
+                    <p>
+                        <strong>Archived spool</strong>
+                        <span>Stock changes are disabled.</span>
+                    </p>
                     <Button
                         size="xs"
                         variant="default"
                         leftSection={<IconRestore size={15} />}
                         onClick={toggleArchive}
                     >
-                        Restore spool
+                        Restore
                     </Button>
                 </div>
             ) : null}
 
             <div className="detail-overview">
                 <section
-                    className={`stock-hero editorial-detail-hero${isBelowZero ? " stock-hero--danger" : ""}${spool.archivedAt ? " stock-hero--archived" : ""}`}
+                    className={`panel stock-detail${isBelowZero ? " is-danger" : ""}`}
                     aria-label={`${spool.name} stock summary`}
                 >
-                    <div className="stock-hero-head">
-                        <p className="stock-label">Remaining filament</p>
-                        <p
-                            className={`stock-state${isLow ? " is-warning" : ""}${isBelowZero ? " is-danger" : ""}${spool.archivedAt ? " is-muted" : ""}`}
-                        >
-                            <span aria-hidden="true" />
-                            {stockLabel}
-                        </p>
+                    <div className="stock-detail-head">
+                        <p className="stock-label">Remaining</p>
+                        <StatusText tone={statusTone}>{statusLabel}</StatusText>
                     </div>
-
-                    <div className="stock-hero-value">
-                        <strong className="stock-total">
-                            <strong>{amount}</strong>
-                            <span>{unit}</span>
-                        </strong>
-                        <p className="stock-note">{balanceNote}</p>
+                    <div className="stock-figure stock-figure--detail">
+                        <strong>{amount}</strong>
+                        <span>{unit}</span>
                     </div>
-
-                    <div className="stock-meter">
-                        <div
-                            className="stock-progress"
-                            role="progressbar"
-                            aria-label={`${spool.name} remaining filament`}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.round(progress)}
-                            aria-valuetext={`Recorded balance ${formatGrams(balance)}, ${percentLabel} of starting weight`}
-                        >
-                            <span
-                                style={{
-                                    width: `${Math.max(0, Math.min(100, progress))}%`,
-                                }}
-                            />
-                        </div>
-                        <div className="stock-meter-copy">
-                            <strong>{percentLabel} of starting weight</strong>
-                            <span>
-                                {getMaterialName(spool)}
-                                {spool.brand ? ` · ${spool.brand}` : ""}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="stock-hero-foot editorial-detail-stats">
+                    <p className="detail-percent">
+                        {percentLabel} of {formatGrams(spool.initialWeightG)}{" "}
+                        starting weight
+                    </p>
+                    <StockMeter
+                        className="detail-stock-meter"
+                        value={progress}
+                        tone={meterTone}
+                        label={`${spool.name} remaining filament`}
+                        valueText={`Recorded balance ${formatGrams(balance)}, ${percentLabel} of starting weight`}
+                    />
+                    <div className="detail-stats">
                         <div>
                             <span>Printed</span>
                             <strong>{formatGrams(printedWeight)}</strong>
-                            <small>
-                                {spoolPrints.length} print{" "}
-                                {spoolPrints.length === 1
-                                    ? "record"
-                                    : "records"}
-                            </small>
                         </div>
                         <div>
-                            <span>Est. cost</span>
+                            <span>Estimated cost</span>
                             <strong>
                                 {estimatedCost !== undefined
                                     ? formatMoney(
@@ -328,79 +329,30 @@ export function FilamentDetailPage() {
                                       )
                                     : "Not priced"}
                             </strong>
-                            <small>Based on recorded prints</small>
                         </div>
                         <div>
-                            <span>Activity</span>
+                            <span>Entries</span>
                             <strong>{entries.length}</strong>
-                            <small>
-                                {spoolAdjustments.length} stock{" "}
-                                {spoolAdjustments.length === 1
-                                    ? "adjustment"
-                                    : "adjustments"}
-                            </small>
                         </div>
                     </div>
                 </section>
 
                 <section
-                    className="detail-facts"
+                    className="panel detail-facts"
                     aria-labelledby="filament-details-heading"
                 >
-                    <header className="detail-card-head">
-                        <div>
-                            <h2 id="filament-details-heading">
-                                Filament details
-                            </h2>
-                            <p>Material, cost, and purchase notes.</p>
-                        </div>
-                        <Tooltip
-                            label={
-                                spool.archivedAt
-                                    ? "Restore spool"
-                                    : "Archive spool"
-                            }
-                        >
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                className="fact-archive-button"
-                                onClick={toggleArchive}
-                                aria-label={
-                                    spool.archivedAt
-                                        ? "Restore spool"
-                                        : "Archive spool"
-                                }
-                            >
-                                {spool.archivedAt ? (
-                                    <IconRestore size={19} />
-                                ) : (
-                                    <IconArchive size={19} />
-                                )}
-                            </ActionIcon>
-                        </Tooltip>
-                    </header>
-
+                    <h2 id="filament-details-heading">Details</h2>
                     <dl className="fact-list">
                         <div className="fact-row">
-                            <dt>
-                                <IconDisc size={18} aria-hidden="true" />
-                                Material
-                            </dt>
+                            <dt>Material</dt>
                             <dd>{getMaterialName(spool)}</dd>
                         </div>
                         <div className="fact-row">
-                            <dt>
-                                <IconScale size={18} aria-hidden="true" />
-                                Starting weight
-                            </dt>
+                            <dt>Starting weight</dt>
                             <dd>{formatGrams(spool.initialWeightG)}</dd>
                         </div>
                         <div className="fact-row">
-                            <dt>
-                                <IconCoin size={18} aria-hidden="true" />
-                                Purchase price
-                            </dt>
+                            <dt>Purchase price</dt>
                             <dd>
                                 <strong>
                                     {spool.purchasePrice !== undefined
@@ -408,7 +360,7 @@ export function FilamentDetailPage() {
                                               spool.purchasePrice,
                                               spool.purchaseCurrency,
                                           )
-                                        : "Not provided"}
+                                        : "Not set"}
                                 </strong>
                                 {spool.purchasePrice !== undefined ? (
                                     <span>
@@ -419,34 +371,31 @@ export function FilamentDetailPage() {
                                         )}{" "}
                                         per gram
                                     </span>
-                                ) : (
-                                    <span>
-                                        Add a price to calculate print costs
-                                    </span>
-                                )}
+                                ) : null}
                             </dd>
                         </div>
                         <div className="fact-row">
-                            <dt>
-                                <IconCalendar size={18} aria-hidden="true" />
-                                Purchase date
-                            </dt>
-                            <dd>{formatDate(spool.purchaseDate)}</dd>
+                            <dt>Purchase date</dt>
+                            <dd>
+                                {spool.purchaseDate
+                                    ? formatDate(spool.purchaseDate)
+                                    : "Not set"}
+                            </dd>
                         </div>
                         <div className="fact-row">
-                            <dt>
-                                <IconPalette size={18} aria-hidden="true" />
-                                Color
-                            </dt>
+                            <dt>Color</dt>
                             <dd className="fact-color">
                                 {spool.color ? (
-                                    <span
-                                        className="fact-swatch"
-                                        style={{ backgroundColor: spool.color }}
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
-                                {spool.color || "Not provided"}
+                                    <>
+                                        <SpoolSwatch
+                                            size="small"
+                                            color={spool.color}
+                                        />
+                                        <span>{spool.color}</span>
+                                    </>
+                                ) : (
+                                    "Not set"
+                                )}
                             </dd>
                         </div>
                     </dl>
@@ -464,23 +413,22 @@ export function FilamentDetailPage() {
                 className="detail-activity"
                 aria-labelledby="spool-history-heading"
             >
-                <header className="detail-card-head activity-head">
-                    <div>
-                        <h2 id="spool-history-heading">Spool history</h2>
-                        <p>Prints, waste, measurements, and stock changes.</p>
-                    </div>
-                    <Link
-                        className="text-link"
-                        to={`/history?spool=${spool.id}`}
-                    >
-                        View in full history
-                        <IconArrowUpRight size={16} aria-hidden="true" />
-                    </Link>
-                </header>
+                <div className="section-heading">
+                    <h2 id="spool-history-heading">Activity</h2>
+                    {entries.length ? (
+                        <Link
+                            className="text-link"
+                            to={`/history?spool=${spool.id}`}
+                        >
+                            Full history
+                            <IconArrowRight size={16} aria-hidden="true" />
+                        </Link>
+                    ) : null}
+                </div>
 
                 {entries.length ? (
-                    <div className="detail-activity-scroll">
-                        <ol className="detail-activity-list">
+                    <div className="panel panel--flush">
+                        <ol className="activity-list">
                             {entries.map((entry) => (
                                 <ActivityRow
                                     key={`${entry.type}-${entry.record.id}`}
@@ -497,31 +445,28 @@ export function FilamentDetailPage() {
                         </ol>
                     </div>
                 ) : (
-                    <div className="detail-empty">
-                        <span className="detail-empty-icon" aria-hidden="true">
-                            <IconPrinter size={23} />
-                        </span>
-                        <div>
-                            <h3>No activity for this spool yet</h3>
-                            <p>Add a print to start its usage history.</p>
-                        </div>
-                        <Button
-                            size="sm"
-                            onClick={() => openPrint()}
-                            disabled={Boolean(spool.archivedAt)}
-                        >
-                            Add first print
-                        </Button>
+                    <div className="empty-panel">
+                        <p>No prints or stock changes yet.</p>
+                        {!isArchived ? (
+                            <Button
+                                variant="default"
+                                size="sm"
+                                leftSection={<IconPrinter size={16} />}
+                                onClick={() => openPrint()}
+                            >
+                                Log print
+                            </Button>
+                        ) : null}
                     </div>
                 )}
             </section>
 
-            <SpoolFormModal
+            <SpoolFormDrawer
                 opened={editOpened}
                 onClose={editModal.close}
                 spool={spool}
             />
-            <PrintFormModal
+            <PrintFormDrawer
                 opened={printOpened}
                 onClose={printModal.close}
                 spools={spools}
@@ -531,7 +476,7 @@ export function FilamentDetailPage() {
                 initialSpoolId={spool.id}
                 lockSpool
             />
-            <AdjustmentFormModal
+            <AdjustmentFormDrawer
                 opened={adjustmentOpened}
                 onClose={adjustmentModal.close}
                 spools={spools}
@@ -562,59 +507,57 @@ function ActivityRow({
     const printCost = print ? getEstimatedPrintCost(spool, print) : undefined;
     const title = print ? print.projectName : (adjustment?.reason ?? "");
     const detail = print
-        ? `${print.quantity} × ${formatGrams(print.gramsPerItem)} · Est. ${
+        ? `${print.quantity} × ${formatGrams(print.gramsPerItem)}${
               printCost !== undefined
-                  ? formatMoney(printCost, spool.purchaseCurrency)
-                  : "not priced"
+                  ? ` · ${formatMoney(printCost, spool.purchaseCurrency)}`
+                  : ""
           }`
         : adjustment?.kind === "set"
           ? "Measured remaining weight"
-          : `${adjustment?.kind === "add" ? "Added to" : "Removed from"} stock`;
+          : adjustment?.kind === "add"
+            ? "Added to stock"
+            : "Removed from stock";
     const change = print
         ? `−${formatGrams(getPrintTotal(print))}`
         : adjustment?.kind === "set"
-          ? `Set to ${formatGrams(adjustment.amountG)}`
+          ? `Set ${formatGrams(adjustment.amountG)}`
           : `${adjustment?.kind === "add" ? "+" : "−"}${formatGrams(adjustment?.amountG ?? 0)}`;
     const positive = adjustment?.kind === "add";
     const neutral = adjustment?.kind === "set";
 
     return (
-        <li className="detail-activity-item">
+        <li className="activity-item">
             <span
-                className={`activity-icon ${isPrint ? "is-print" : "is-adjustment"}`}
+                className={`activity-icon${isPrint ? " is-print" : ""}`}
                 aria-hidden="true"
             >
                 {isPrint ? (
-                    <IconPrinter size={18} />
+                    <IconPrinter size={17} />
                 ) : (
-                    <IconAdjustmentsHorizontal size={18} />
+                    <IconAdjustmentsHorizontal size={17} />
                 )}
             </span>
             <div className="activity-copy">
-                <div className="activity-title-line">
-                    <h3>{title}</h3>
-                    <span
-                        className={`activity-kind ${isPrint ? "is-print" : "is-adjustment"}`}
-                    >
-                        {isPrint ? "Print" : "Stock adjustment"}
-                    </span>
-                </div>
+                <h3>{title}</h3>
                 <p>
-                    {detail} · {formatDateTime(entry.occurredAt)}
+                    {detail} ·{" "}
+                    <time dateTime={entry.occurredAt}>
+                        {formatDateTime(entry.occurredAt)}
+                    </time>
                 </p>
             </div>
-            <span
+            <strong
                 className={`activity-change${positive ? " is-positive" : ""}${neutral ? " is-neutral" : ""}`}
             >
                 {change}
-            </span>
+            </strong>
             <Menu position="bottom-end" shadow="md" width={160}>
                 <Menu.Target>
                     <ActionIcon
                         variant="subtle"
                         color="gray"
-                        className="activity-menu-button"
-                        aria-label="Activity actions"
+                        size="md"
+                        aria-label={`Actions for ${title}`}
                     >
                         <IconDots size={18} />
                     </ActionIcon>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Spoolbook privacy policy: local-first filament tracking with no accounts, analytics, ads or developer-operated servers.">
+  <title>Privacy policy · Spoolbook</title>
+  <style>
+    :root { --bg:#f1f5fa; --card:#ffffff; --ink:#17202a; --muted:#4e5b6f; --accent:#1c46be; --line:#d8e1ec; --soft:#eaf2fb; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0d141f; --card:#141e2c; --ink:#edf3fc; --muted:#b5c5d8; --accent:#a8c4ff; --line:#314158; --soft:#16283c; }
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:
+      radial-gradient(700px 420px at 8% 0%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 72%),
+      radial-gradient(650px 480px at 100% 92%, #27a48b26, transparent 72%), var(--bg);
+      color:var(--ink); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(820px,calc(100% - 32px)); margin:0 auto; padding:48px 0 72px; }
+    header { display:flex; align-items:center; gap:14px; margin-bottom:42px; }
+    .mark { width:46px; height:46px; border-radius:13px; box-shadow:0 10px 25px #1743b62e; }
+    .brand { font-size:26px; font-weight:750; letter-spacing:-.6px; }
+    .tag { margin-left:auto; color:var(--muted); font-size:14px; }
+    h1 { margin:0; font-size:clamp(38px,7vw,60px); line-height:1.02; letter-spacing:-2px; }
+    .lead { margin:18px 0 0; color:var(--muted); font-size:19px; max-width:65ch; }
+    .card { margin-top:30px; padding:clamp(22px,4vw,38px); background:var(--card); border:1px solid var(--line); border-radius:24px; box-shadow:0 20px 55px #12223812; }
+    h2 { margin:2em 0 .45em; font-size:21px; line-height:1.3; letter-spacing:-.3px; }
+    h2:first-child { margin-top:0; }
+    p { margin:.65em 0; max-width:68ch; }
+    ul { padding-left:1.2em; margin:.7em 0; max-width:68ch; }
+    li { margin:.35em 0; }
+    strong { font-weight:680; }
+    a { color:var(--accent); text-underline-offset:3px; }
+    .summary { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:28px; }
+    .summary div { padding:17px; border:1px solid var(--line); border-radius:15px; background:var(--soft); font-weight:650; line-height:1.35; }
+    .summary span { display:block; margin-top:4px; color:var(--muted); font-size:13px; font-weight:450; }
+    .note { border-left:3px solid var(--accent); padding-left:16px; color:var(--muted); }
+    footer { margin-top:26px; color:var(--muted); font-size:14px; }
+    @media (max-width:620px) { header { flex-wrap:wrap; } .tag { width:100%; margin-left:0; } .summary { grid-template-columns:1fr; } main { padding-top:28px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="mark" src="spoolbook-icon.svg" alt="">
+    <div class="brand">Spoolbook</div>
+    <div class="tag">Privacy policy · Effective 23 December 2026</div>
+  </header>
+  <h1>Your spool shelf stays yours.</h1>
+  <p class="lead">Spoolbook is a local-first filament inventory, print-usage ledger and home-screen widget for Android, with a companion offline-capable web app. This policy explains what happens to your information.</p>
+
+  <div class="summary" aria-label="Privacy at a glance">
+    <div>No account<span>Start tracking without signing in.</span></div>
+    <div>No analytics or ads<span>No tracking SDKs or advertising identifiers.</span></div>
+    <div>No developer servers<span>Your inventory is not uploaded to us.</span></div>
+  </div>
+
+  <section class="card">
+    <h2>1. Information we receive</h2>
+    <p><strong>We do not collect or receive your inventory or print history.</strong> Spoolbook has no developer-operated account system, cloud database, analytics service, advertising network or crash-reporting collector.</p>
+    <p>Information you enter can include spool names, brands, materials, colours, weights, purchase dates and prices, notes, print records, stock adjustments and your appearance preference. That information is stored on your device, not sent to the developer.</p>
+
+    <h2>2. Android app</h2>
+    <p>The native Android app stores inventory and history in a private on-device Room database and appearance preferences in private app storage. Its manifest does not request the Android <code>INTERNET</code> permission and it does not request access to your contacts, location, camera, microphone or accounts.</p>
+    <p>Exports and imports use Android's system document picker. A backup is written only to the document location you choose. Backup files are readable JSON and are not encrypted by Spoolbook, so store them somewhere you trust.</p>
+    <p>Android may include app data in device or cloud backup when system backup is enabled for your device and Google account. That transfer is controlled by Android and your device backup settings, not by a Spoolbook server. You can turn off system backup or exclude the app in Android settings.</p>
+
+    <h2>3. Web app</h2>
+    <p>The companion PWA stores its inventory in your browser's IndexedDB on that device. It does not require an account and does not send inventory records to the developer.</p>
+    <p>Like any website, the static host that delivers the PWA may process ordinary technical request information such as an IP address, browser user agent and requested files. That is standard web hosting, not inventory data supplied to Spoolbook, and the developer does not use it to identify individual users.</p>
+
+    <h2>4. Moving and deleting your data</h2>
+    <ul>
+      <li>You can edit or delete spools, prints and adjustments inside the app. Deleting a spool also removes its history; uninstalling the app or clearing its storage removes local Android data.</li>
+      <li>Clearing the PWA's site data removes its browser database. Use the app's Data page to export a backup first if you want a copy.</li>
+      <li>Exported backups are files you control. Delete them from the document provider, computer or cloud drive where you saved them.</li>
+      <li>The developer holds no server-side copy of your inventory and therefore cannot retrieve or delete it for you.</li>
+    </ul>
+
+    <h2>5. Sharing and sale</h2>
+    <p>We do not sell, rent or share personal information. Spoolbook has no third-party advertising or analytics integrations. If you deliberately share a backup, screenshot or issue report, the information you include is disclosed to the recipient or platform you chose.</p>
+
+    <h2>6. Children</h2>
+    <p>Spoolbook is a general productivity tool for people who manage 3D-printing filament. It is not designed or directed specifically to children. Because the developer does not collect personal information through the app, we do not knowingly maintain personal information about children.</p>
+
+    <h2>7. Changes to this policy</h2>
+    <p>If the app's data practices change, this page will be updated and the effective date revised before those practices take effect. Material changes will also be noted in the project's release documentation.</p>
+
+    <h2>8. Contact</h2>
+    <p class="note">Privacy questions or correction requests can be raised through the public <a href="https://github.com/r48n34/3d-printer-filament-ms/issues">Spoolbook GitHub issue tracker</a>. Please do not include private inventory contents or backup files in a public issue.</p>
+  </section>
+  <footer>Spoolbook is an open-source project. This page is provided for transparency and does not constitute legal advice.</footer>
+</main>
+</body>
+</html>

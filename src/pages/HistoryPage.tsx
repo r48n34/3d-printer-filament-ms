@@ -2,11 +2,10 @@ import {
     ActionIcon,
     Button,
     Menu,
+    Popover,
     Select,
     TextInput,
-    Tooltip,
 } from "@mantine/core";
-import { DatePickerInput } from "@mantine/dates";
 import { useDisclosure } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
@@ -14,6 +13,7 @@ import {
     IconAdjustmentsHorizontal,
     IconDots,
     IconEdit,
+    IconFilter,
     IconPrinter,
     IconSearch,
     IconTrash,
@@ -23,10 +23,11 @@ import dayjs from "dayjs";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { AdjustmentFormModal } from "../components/AdjustmentFormModal";
+import { AdjustmentFormDrawer } from "../components/AdjustmentFormDrawer";
 import { EmptyState } from "../components/EmptyState";
 import { PageHeader } from "../components/PageHeader";
-import { PrintFormModal } from "../components/PrintFormModal";
+import { PrintFormDrawer } from "../components/PrintFormDrawer";
+import { SpoolSwatch } from "../components/SpoolSwatch";
 import { db } from "../db";
 import { useInventoryData } from "../hooks/useInventoryData";
 import type {
@@ -46,6 +47,7 @@ export function HistoryPage() {
     const { spools, prints, adjustments } = useInventoryData();
     const [printOpened, printModal] = useDisclosure(false);
     const [adjustmentOpened, adjustmentModal] = useDisclosure(false);
+    const [filtersOpened, filters] = useDisclosure(false);
     const [editingPrint, setEditingPrint] = useState<PrintRecord>();
     const [editingAdjustment, setEditingAdjustment] =
         useState<AdjustmentRecord>();
@@ -82,9 +84,15 @@ export function HistoryPage() {
                 : entry.record.reason;
         return text.toLowerCase().includes(term);
     });
-    const hasActiveFilters = Boolean(
-        search || type || spoolId || dateRange[0] || dateRange[1],
-    );
+    const activeSpools = spools.filter(({ archivedAt }) => !archivedAt);
+    const hasActiveSpools = activeSpools.length > 0;
+    const advancedFilterCount = [
+        type,
+        spoolId,
+        dateRange[0],
+        dateRange[1],
+    ].filter(Boolean).length;
+    const hasActiveFilters = Boolean(search.trim() || advancedFilterCount > 0);
     const hasAnyActivity = allEntries.length > 0;
 
     const openPrint = (record?: PrintRecord) => {
@@ -110,9 +118,9 @@ export function HistoryPage() {
                 ? entry.record.projectName
                 : entry.record.reason;
         modals.openConfirmModal({
-            title: "Delete this history entry?",
-            children: `“${label}” will be permanently removed and the spool balance will be recalculated.`,
-            labels: { confirm: "Delete entry", cancel: "Cancel" },
+            title: "Delete this entry?",
+            children: `“${label}” will be deleted and the balance recalculated.`,
+            labels: { confirm: "Delete", cancel: "Cancel" },
             confirmProps: { color: "red" },
             onConfirm: async () => {
                 if (entry.type === "print")
@@ -120,106 +128,155 @@ export function HistoryPage() {
                 else await db.adjustments.delete(entry.record.id);
                 notifications.show({
                     color: "teal",
-                    message: "History entry deleted.",
+                    message: "Entry deleted.",
                 });
             },
         });
     };
 
     return (
-        <div className="history-page">
+        <div className="page-stack history-page">
             <PageHeader
-                title="Activity history"
-                description="Review, add, and correct filament prints and stock adjustments."
+                title="History"
                 actions={
-                    <>
-                        <Button
-                            variant="default"
-                            leftSection={
-                                <IconAdjustmentsHorizontal size={17} />
-                            }
-                            onClick={() => openAdjustment()}
-                            disabled={
-                                !spools.some(({ archivedAt }) => !archivedAt)
-                            }
-                        >
-                            Adjust stock
-                        </Button>
-                        <Button
-                            leftSection={<IconPrinter size={17} />}
-                            onClick={() => openPrint()}
-                            disabled={
-                                !spools.some(({ archivedAt }) => !archivedAt)
-                            }
-                        >
-                            Add print
-                        </Button>
-                    </>
+                    hasActiveSpools ? (
+                        <>
+                            <Button
+                                variant="default"
+                                leftSection={
+                                    <IconAdjustmentsHorizontal size={17} />
+                                }
+                                onClick={() => openAdjustment()}
+                            >
+                                Adjust stock
+                            </Button>
+                            <Button
+                                leftSection={<IconPrinter size={17} />}
+                                onClick={() => openPrint()}
+                            >
+                                Log print
+                            </Button>
+                        </>
+                    ) : undefined
                 }
             />
 
             <div
-                className="history-filters"
+                className="filter-toolbar filter-toolbar--history"
                 role="search"
                 aria-label="Filter history"
             >
                 <TextInput
-                    className="history-filter-search"
-                    label="Search history"
-                    placeholder="Project or adjustment reason"
-                    leftSection={<IconSearch size={16} />}
+                    className="search-field"
+                    aria-label="Search activity"
+                    placeholder="Search activity"
+                    leftSection={<IconSearch size={17} />}
+                    rightSection={
+                        search ? (
+                            <ActionIcon
+                                size="sm"
+                                variant="subtle"
+                                color="gray"
+                                aria-label="Clear search"
+                                onClick={() => setSearch("")}
+                            >
+                                <IconX size={15} />
+                            </ActionIcon>
+                        ) : undefined
+                    }
                     value={search}
                     onChange={(event) => setSearch(event.currentTarget.value)}
                 />
-                <Select
-                    className="history-filter-type"
-                    label="Entry type"
-                    placeholder="All activity"
-                    clearable
-                    data={[
-                        { value: "print", label: "Prints" },
-                        { value: "adjustment", label: "Adjustments" },
-                    ]}
-                    value={type}
-                    onChange={setType}
-                />
-                <Select
-                    className="history-filter-spool"
-                    label="Spool"
-                    placeholder="All spools"
-                    clearable
-                    searchable
-                    data={spools.map((spool) => ({
-                        value: spool.id,
-                        label: spool.name,
-                    }))}
-                    value={spoolId}
-                    onChange={setSpoolId}
-                />
-                <DatePickerInput
-                    className="history-filter-date"
-                    type="range"
-                    label="Date range"
-                    placeholder="Any dates"
-                    clearable
-                    value={dateRange}
-                    onChange={setDateRange}
-                />
+                <Popover
+                    opened={filtersOpened}
+                    onChange={filters.toggle}
+                    position="bottom-end"
+                    width={340}
+                    shadow="md"
+                >
+                    <Popover.Target>
+                        <Button
+                            className="filter-button"
+                            variant={advancedFilterCount ? "light" : "default"}
+                            leftSection={<IconFilter size={16} />}
+                            onClick={filters.toggle}
+                        >
+                            {advancedFilterCount
+                                ? `Filters (${advancedFilterCount})`
+                                : "Filters"}
+                        </Button>
+                    </Popover.Target>
+                    <Popover.Dropdown className="filter-popover">
+                        <div className="filter-popover-fields">
+                            <Select
+                                label="Type"
+                                placeholder="All activity"
+                                clearable
+                                data={[
+                                    { value: "print", label: "Prints" },
+                                    {
+                                        value: "adjustment",
+                                        label: "Adjustments",
+                                    },
+                                ]}
+                                value={type}
+                                onChange={setType}
+                            />
+                            <Select
+                                label="Spool"
+                                placeholder="All spools"
+                                clearable
+                                searchable
+                                data={spools.map((spool) => ({
+                                    value: spool.id,
+                                    label: spool.name,
+                                }))}
+                                value={spoolId}
+                                onChange={setSpoolId}
+                            />
+                            <div className="filter-date-grid">
+                                <TextInput
+                                    type="date"
+                                    label="From"
+                                    value={dateRange[0] ?? ""}
+                                    max={dateRange[1] ?? undefined}
+                                    onChange={(event) =>
+                                        setDateRange([
+                                            event.currentTarget.value || null,
+                                            dateRange[1],
+                                        ])
+                                    }
+                                />
+                                <TextInput
+                                    type="date"
+                                    label="To"
+                                    value={dateRange[1] ?? ""}
+                                    min={dateRange[0] ?? undefined}
+                                    onChange={(event) =>
+                                        setDateRange([
+                                            dateRange[0],
+                                            event.currentTarget.value || null,
+                                        ])
+                                    }
+                                />
+                            </div>
+                        </div>
+                    </Popover.Dropdown>
+                </Popover>
             </div>
 
             {hasAnyActivity ? (
-                <div className="history-summary">
+                <div className="results-line">
                     <p>
                         {hasActiveFilters ? (
                             <>
                                 Showing <strong>{entries.length}</strong> of{" "}
-                                {allEntries.length} entries
+                                {allEntries.length}
                             </>
                         ) : (
                             <>
-                                <strong>{entries.length}</strong>{" "}
-                                {entries.length === 1 ? "entry" : "entries"} in
-                                your ledger
+                                {allEntries.length}{" "}
+                                {allEntries.length === 1 ? "entry" : "entries"}
                             </>
                         )}
                     </p>
@@ -230,64 +287,82 @@ export function HistoryPage() {
                             onClick={clearFilters}
                         >
                             Clear filters
-                            <IconX size={14} aria-hidden="true" />
                         </button>
                     ) : null}
                 </div>
             ) : null}
 
             {entries.length ? (
-                <section
-                    className="history-ledger"
-                    aria-label="Activity ledger"
-                >
-                    <div className="history-table-head" aria-hidden="true">
-                        <span />
-                        <span>Activity</span>
-                        <span>Spool</span>
-                        <span>Date</span>
-                        <span>Change</span>
-                        <span>Est. material cost</span>
-                        <span />
-                    </div>
-                    <ol className="history-list">
-                        {entries.map((entry) => (
-                            <HistoryRow
-                                key={`${entry.type}-${entry.record.id}`}
-                                entry={entry}
-                                spool={spools.find(
-                                    ({ id }) => id === entry.record.spoolId,
-                                )}
-                                onEdit={() =>
-                                    entry.type === "print"
-                                        ? openPrint(entry.record)
-                                        : openAdjustment(entry.record)
-                                }
-                                onDelete={() => remove(entry)}
-                            />
-                        ))}
-                    </ol>
-                </section>
+                <div className="table-wrap">
+                    <table className="data-table history-table">
+                        <caption className="sr-only">
+                            Print and stock adjustment history
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Activity</th>
+                                <th scope="col">Spool</th>
+                                <th scope="col">Date</th>
+                                <th scope="col">Change</th>
+                                <th scope="col">Cost</th>
+                                <th scope="col">
+                                    <span className="sr-only">Actions</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {entries.map((entry) => (
+                                <HistoryRow
+                                    key={`${entry.type}-${entry.record.id}`}
+                                    entry={entry}
+                                    spool={spools.find(
+                                        ({ id }) => id === entry.record.spoolId,
+                                    )}
+                                    onEdit={() =>
+                                        entry.type === "print"
+                                            ? openPrint(entry.record)
+                                            : openAdjustment(entry.record)
+                                    }
+                                    onDelete={() => remove(entry)}
+                                />
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             ) : (
                 <EmptyState
                     title={
                         hasAnyActivity
                             ? "No matching activity"
-                            : "No history yet"
+                            : "No activity yet"
                     }
                     description={
                         hasAnyActivity
-                            ? "Try changing the filters."
-                            : spools.length
-                              ? spools.some(({ archivedAt }) => !archivedAt)
-                                  ? "Record a print or stock adjustment to begin your ledger."
-                                  : "Restore a spool or add a new one to start recording activity."
-                              : "Add a filament spool before recording prints or adjustments."
+                            ? "Try another search or filter."
+                            : !spools.length
+                              ? "Add a spool before logging a print or stock change."
+                              : hasActiveSpools
+                                ? "Log a print or adjust stock to see it here."
+                                : "Restore a spool or add a new one to start recording activity."
+                    }
+                    actionLabel={
+                        hasAnyActivity
+                            ? hasActiveFilters
+                                ? "Clear filters"
+                                : undefined
+                            : undefined
+                    }
+                    onAction={
+                        hasAnyActivity
+                            ? hasActiveFilters
+                                ? clearFilters
+                                : undefined
+                            : undefined
                     }
                 />
             )}
 
-            <PrintFormModal
+            <PrintFormDrawer
                 opened={printOpened}
                 onClose={printModal.close}
                 spools={spools}
@@ -295,7 +370,7 @@ export function HistoryPage() {
                 adjustments={adjustments}
                 record={editingPrint}
             />
-            <AdjustmentFormModal
+            <AdjustmentFormDrawer
                 opened={adjustmentOpened}
                 onClose={adjustmentModal.close}
                 spools={spools}
@@ -313,8 +388,8 @@ function entryDetails(entry: LedgerEntry) {
             title: entry.record.projectName,
             detail: `${entry.record.quantity} × ${formatGrams(entry.record.gramsPerItem)}`,
             change: `−${formatGrams(getPrintTotal(entry.record))}`,
-            tone: "print",
-            badge: "Print",
+            positive: false,
+            neutral: false,
         };
     }
     const change =
@@ -322,65 +397,19 @@ function entryDetails(entry: LedgerEntry) {
             ? `+${formatGrams(entry.record.amountG)}`
             : entry.record.kind === "remove"
               ? `−${formatGrams(entry.record.amountG)}`
-              : `Set to ${formatGrams(entry.record.amountG)}`;
+              : `Set ${formatGrams(entry.record.amountG)}`;
     return {
         title: entry.record.reason,
         detail:
             entry.record.kind === "set"
-                ? "Actual weight set"
-                : `${
-                      entry.record.kind === "add"
-                          ? "Added to stock"
-                          : "Removed from stock"
-                  }`,
+                ? "Measured weight"
+                : entry.record.kind === "add"
+                  ? "Added to stock"
+                  : "Removed from stock",
         change,
-        tone: entry.record.kind,
-        badge: "Adjustment",
+        positive: entry.record.kind === "add",
+        neutral: entry.record.kind === "set",
     };
-}
-
-function EntryMenu({
-    entry,
-    onEdit,
-    onDelete,
-}: {
-    entry: LedgerEntry;
-    onEdit: () => void;
-    onDelete: () => void;
-}) {
-    return (
-        <div className="history-entry-menu">
-            <Menu position="bottom-end" shadow="md" width={160}>
-                <Menu.Target>
-                    <Tooltip label="Entry actions">
-                        <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            className="history-menu-button"
-                            aria-label={`Actions for ${entry.type} entry`}
-                        >
-                            <IconDots size={18} />
-                        </ActionIcon>
-                    </Tooltip>
-                </Menu.Target>
-                <Menu.Dropdown>
-                    <Menu.Item
-                        leftSection={<IconEdit size={16} />}
-                        onClick={onEdit}
-                    >
-                        Edit
-                    </Menu.Item>
-                    <Menu.Item
-                        color="red"
-                        leftSection={<IconTrash size={16} />}
-                        onClick={onDelete}
-                    >
-                        Delete
-                    </Menu.Item>
-                </Menu.Dropdown>
-            </Menu>
-        </div>
-    );
 }
 
 function HistoryRow({
@@ -407,66 +436,85 @@ function HistoryRow({
         : "—";
 
     return (
-        <li className="history-row">
-            <div className="history-primary">
-                <span
-                    className={`history-type-icon history-type-icon--${details.tone}`}
-                    aria-hidden="true"
-                >
-                    {isPrint ? (
-                        <IconPrinter size={18} />
-                    ) : (
-                        <IconAdjustmentsHorizontal size={18} />
-                    )}
-                </span>
-                <div className="history-main">
-                    <div className="history-title-line">
+        <tr className="history-row">
+            <td className="history-cell-activity">
+                <div className="history-activity">
+                    <span
+                        className={`activity-icon${isPrint ? " is-print" : ""}`}
+                        aria-hidden="true"
+                    >
+                        {isPrint ? (
+                            <IconPrinter size={17} />
+                        ) : (
+                            <IconAdjustmentsHorizontal size={17} />
+                        )}
+                    </span>
+                    <div className="history-activity-copy">
                         <h3>{details.title}</h3>
-                        <span
-                            className={`history-kind history-kind--${details.tone}`}
-                        >
-                            {details.badge}
-                        </span>
+                        <p>{details.detail}</p>
                     </div>
-                    <p>{details.detail}</p>
                 </div>
-                <EntryMenu entry={entry} onEdit={onEdit} onDelete={onDelete} />
-            </div>
-            <div className="history-meta">
+            </td>
+            <td className="history-cell-spool" data-label="Spool">
                 <div className="history-spool">
-                    {spool?.color ? (
-                        <span
-                            className="history-spool-dot"
-                            style={{ backgroundColor: spool.color }}
-                            aria-hidden="true"
-                        />
+                    {spool ? (
+                        <SpoolSwatch size="small" color={spool.color} />
                     ) : null}
                     <span>{spool?.name ?? "Missing spool"}</span>
                 </div>
+            </td>
+            <td className="history-cell-date">
                 <time dateTime={entry.occurredAt}>
                     {formatDateTime(entry.occurredAt)}
                 </time>
-            </div>
-            <div className="history-values">
-                <div className="history-change">
-                    <span className="history-field-label">Change</span>
-                    <strong>{details.change}</strong>
-                </div>
-                <div className="history-cost">
-                    <span className="history-field-label">
-                        Est. material cost
-                    </span>
-                    <strong
-                        className={
-                            isPrint && estimatedCost === undefined
-                                ? "is-muted"
-                                : undefined
-                        }
-                    >
-                        {costLabel}
-                    </strong>
-                </div>
-            </div>
-        </li>
+            </td>
+            <td className="history-cell-change" data-label="Change">
+                <strong
+                    className={`history-change${details.positive ? " is-positive" : ""}${details.neutral ? " is-neutral" : ""}`}
+                >
+                    {details.change}
+                </strong>
+            </td>
+            <td className="history-cell-cost" data-label="Cost">
+                <strong
+                    className={
+                        isPrint && estimatedCost === undefined
+                            ? "is-muted"
+                            : undefined
+                    }
+                >
+                    {costLabel}
+                </strong>
+            </td>
+            <td className="history-cell-actions">
+                <Menu position="bottom-end" shadow="md" width={160}>
+                    <Menu.Target>
+                        <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size="md"
+                            aria-label={`Actions for ${details.title}`}
+                        >
+                            <IconDots size={18} />
+                        </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                        <Menu.Item
+                            leftSection={<IconEdit size={15} />}
+                            onClick={onEdit}
+                        >
+                            Edit
+                        </Menu.Item>
+                        <Menu.Item
+                            color="red"
+                            leftSection={<IconTrash size={15} />}
+                            onClick={onDelete}
+                        >
+                            Delete
+                        </Menu.Item>
+                    </Menu.Dropdown>
+                </Menu>
+            </td>
+        </tr>
     );
 }

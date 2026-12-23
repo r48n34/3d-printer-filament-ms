@@ -1,5 +1,6 @@
 package com.spoolbook.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,10 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.spoolbook.app.R
 import com.spoolbook.app.domain.FilamentMaterial
+import com.spoolbook.app.domain.InventoryConflictException
 import com.spoolbook.app.ui.InventoryViewModel
 import com.spoolbook.app.ui.components.ConfirmDialog
 import com.spoolbook.app.ui.components.EmptyState
@@ -62,6 +66,8 @@ import com.spoolbook.app.ui.forms.SpoolDraftSaver
 import com.spoolbook.app.ui.forms.toDraft
 import com.spoolbook.app.ui.forms.validate
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.util.UUID
 
 @Composable
 fun SpoolFormScreen(
@@ -76,7 +82,9 @@ fun SpoolFormScreen(
     var saving by remember { mutableStateOf(false) }
     var attemptedSave by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
+    var conflict by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
     val editing = spoolId != null
 
     val current = snapshot
@@ -87,15 +95,15 @@ fun SpoolFormScreen(
     val existing = spoolId?.let { id -> current.spools.firstOrNull { it.id == id } }
     if (editing && existing == null) {
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = { ScreenTopBar(title = "Edit spool", onBack = onBack) },
+            containerColor = Color.Transparent,
+            topBar = { ScreenTopBar(title = stringResource(R.string.edit_spool), onBack = onBack) },
         ) { inner ->
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.Outlined.Inventory2,
-                    title = "Spool not found",
-                    message = "It may have been deleted. Return to your inventory to pick another spool.",
-                    actionLabel = "Go back",
+                    title = stringResource(R.string.spool_not_found),
+                    message = stringResource(R.string.spool_not_found_long),
+                    actionLabel = stringResource(R.string.go_back),
                     onAction = onBack,
                 )
             }
@@ -103,40 +111,72 @@ fun SpoolFormScreen(
         return
     }
 
-    val initialDraft = remember(spoolId) { existing?.toDraft() ?: SpoolDraft() }
+    val initialDraft =
+        remember(spoolId) {
+            existing?.toDraft() ?: SpoolDraft(recordId = UUID.randomUUID().toString(), createdAt = Instant.now())
+        }
     var draft by rememberSaveable(spoolId, stateSaver = SpoolDraftSaver) { mutableStateOf(initialDraft) }
+    var baselineDraft by rememberSaveable(spoolId, stateSaver = SpoolDraftSaver) { mutableStateOf(initialDraft) }
     val errors = draft.validate()
     val showErrors = attemptedSave
+    val dirty = draft != baselineDraft
     val materialChoices: List<FilamentMaterial?> = listOf(null) + FilamentMaterial.entries
+
+    fun reloadLatest() {
+        val latest = spoolId?.let { id -> current.spools.firstOrNull { it.id == id } } ?: return
+        val fresh = latest.toDraft()
+        draft = fresh
+        baselineDraft = fresh
+        attemptedSave = false
+        conflict = false
+        serverError = null
+    }
 
     fun submit() {
         attemptedSave = true
         serverError = null
+        conflict = false
         if (saving || errors.hasErrors) return
+        saving = true
         scope.launch {
-            saving = true
             val result = viewModel.saveSpool(draft, spoolId)
             saving = false
             result.onSuccess { onSaved() }.onFailure {
-                serverError = it.message ?: "Couldn't save this spool. Please try again."
+                serverError = it.message ?: "Couldn’t save this spool. Please try again."
+                conflict = it is InventoryConflictException
             }
         }
     }
 
+    fun requestBack() {
+        when {
+            saving -> Unit
+            dirty -> showDiscardConfirm = true
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = saving || dirty) { requestBack() }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ScreenTopBar(title = if (editing) "Edit spool" else "New spool", onBack = { if (!saving) onBack() }) },
+        containerColor = Color.Transparent,
+        topBar = {
+            ScreenTopBar(
+                title = stringResource(if (editing) R.string.edit_spool else R.string.new_spool),
+                onBack = ::requestBack,
+            )
+        },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                         PrimaryActionButton(
-                            text = when {
-                                saving -> "Saving…"
-                                editing -> "Save changes"
-                                else -> "Add spool"
-                            },
+                            text =
+                                when {
+                                    saving -> stringResource(R.string.saving)
+                                    editing -> stringResource(R.string.save_changes)
+                                    else -> stringResource(R.string.add_spool)
+                                },
                             onClick = ::submit,
                             modifier = Modifier.weight(1f),
                             enabled = !saving,
@@ -148,38 +188,29 @@ fun SpoolFormScreen(
         },
     ) { inner ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(inner),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                Text(
-                    text = if (editing) "Tune the spool." else "Add a spool.",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    text = if (editing) {
-                        "Update the label, starting weight, or purchase details. Your print and adjustment history stays intact."
-                    } else {
-                        "Give your filament a name and a starting weight. Spoolbook tracks what's left from there."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (serverError != null) {
                 item { MessageBanner(serverError.orEmpty(), isError = true) }
             }
+            if (conflict && editing && existing != null) {
+                item {
+                    TextButton(onClick = ::reloadLatest) {
+                        Text(stringResource(R.string.reload_latest))
+                    }
+                }
+            }
             if (showErrors && errors.hasErrors) {
-                item { MessageBanner("A few details need your attention before this spool can be saved.", isError = true) }
+                item { MessageBanner(stringResource(R.string.check_fields), isError = true) }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("The basics")
+                    SectionLabel(stringResource(R.string.spool))
                     SurfaceCard {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -188,7 +219,7 @@ fun SpoolFormScreen(
                             SpoolbookTextField(
                                 value = draft.name,
                                 onValueChange = { draft = draft.copy(name = it) },
-                                label = "Spool name",
+                                label = stringResource(R.string.spool_name),
                                 placeholder = "e.g. Galaxy Black PETG",
                                 error = errors.name.takeIf { showErrors },
                                 enabled = !saving,
@@ -196,32 +227,39 @@ fun SpoolFormScreen(
                             SpoolbookTextField(
                                 value = draft.initialWeightG,
                                 onValueChange = { draft = draft.copy(initialWeightG = it) },
-                                label = "Starting weight (g)",
+                                label = stringResource(R.string.starting_weight_g),
                                 placeholder = "1000",
                                 error = errors.initialWeightG.takeIf { showErrors },
                                 enabled = !saving,
                                 keyboardType = KeyboardType.Decimal,
                             )
-                            Text(
-                                text = "Use the full weight of the filament when the spool was new, not the empty reel.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Material",
+                                    text = stringResource(R.string.material),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     materialChoices.forEach { material ->
                                         FilterChipButton(
-                                            label = material?.label ?: "Unspecified",
+                                            label =
+                                                if (material ==
+                                                    null
+                                                ) {
+                                                    stringResource(R.string.unspecified)
+                                                } else if (material ==
+                                                    FilamentMaterial.OTHER
+                                                ) {
+                                                    stringResource(R.string.other_material)
+                                                } else {
+                                                    material.label
+                                                },
                                             selected = draft.material == material,
                                             onClick = { if (!saving) draft = draft.copy(material = material) },
                                         )
@@ -232,7 +270,7 @@ fun SpoolFormScreen(
                                 SpoolbookTextField(
                                     value = draft.customMaterial,
                                     onValueChange = { draft = draft.copy(customMaterial = it) },
-                                    label = "Custom material",
+                                    label = stringResource(R.string.custom_material),
                                     placeholder = "e.g. Nylon, PC, Wood-fill",
                                     error = errors.customMaterial.takeIf { showErrors },
                                     enabled = !saving,
@@ -241,15 +279,10 @@ fun SpoolFormScreen(
                             SpoolbookTextField(
                                 value = draft.color,
                                 onValueChange = { draft = draft.copy(color = it) },
-                                label = "Color (optional)",
+                                label = stringResource(R.string.color_optional),
                                 placeholder = "#2F7D5B",
                                 error = errors.color.takeIf { showErrors },
                                 enabled = !saving,
-                            )
-                            Text(
-                                text = "A hex color adds a matching swatch to your shelf, e.g. #2F7D5B.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -257,7 +290,7 @@ fun SpoolFormScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Purchase · optional")
+                    SectionLabel(stringResource(R.string.purchase_details))
                     SurfaceCard {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -266,12 +299,12 @@ fun SpoolFormScreen(
                             SpoolbookTextField(
                                 value = draft.brand,
                                 onValueChange = { draft = draft.copy(brand = it) },
-                                label = "Brand (optional)",
+                                label = stringResource(R.string.brand_optional),
                                 placeholder = "e.g. Prusament, eSun, Bambu Lab",
                                 enabled = !saving,
                             )
                             OptionalDatePickerField(
-                                label = "Purchase date (optional)",
+                                label = stringResource(R.string.purchase_date_optional),
                                 date = draft.purchaseDate,
                                 onDateSelected = { if (!saving) draft = draft.copy(purchaseDate = it) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -280,7 +313,7 @@ fun SpoolFormScreen(
                             if (draft.purchaseDate != null) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     TextButton(onClick = { if (!saving) draft = draft.copy(purchaseDate = null) }, enabled = !saving) {
-                                        Text("Clear purchase date")
+                                        Text(stringResource(R.string.clear_purchase_date))
                                     }
                                 }
                             }
@@ -288,7 +321,7 @@ fun SpoolFormScreen(
                                 SpoolbookTextField(
                                     value = draft.purchasePrice,
                                     onValueChange = { draft = draft.copy(purchasePrice = it) },
-                                    label = "Price (optional)",
+                                    label = stringResource(R.string.price_optional),
                                     placeholder = "0.00",
                                     error = errors.purchasePrice.takeIf { showErrors },
                                     enabled = !saving,
@@ -298,30 +331,25 @@ fun SpoolFormScreen(
                                 SpoolbookTextField(
                                     value = draft.purchaseCurrency,
                                     onValueChange = { draft = draft.copy(purchaseCurrency = it) },
-                                    label = "Currency",
+                                    label = stringResource(R.string.currency),
                                     placeholder = "HKD",
                                     enabled = !saving,
                                     modifier = Modifier.weight(0.7f),
                                 )
                             }
-                            Text(
-                                text = "Add a price and Spoolbook can estimate the cost of each print.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
                 }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Notes")
+                    SectionLabel(stringResource(R.string.notes))
                     SurfaceCard {
                         Column(modifier = Modifier.padding(16.dp)) {
                             SpoolbookTextField(
                                 value = draft.notes,
                                 onValueChange = { draft = draft.copy(notes = it) },
-                                label = "Notes (optional)",
+                                label = stringResource(R.string.notes_optional),
                                 placeholder = "Storage spot, drying schedule, anything useful…",
                                 singleLine = false,
                                 minLines = 3,
@@ -331,7 +359,7 @@ fun SpoolFormScreen(
                     }
                 }
             }
-            if (editing && spoolId != null) {
+            if (spoolId != null) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -340,7 +368,7 @@ fun SpoolFormScreen(
                         OutlinedButton(
                             onClick = { showDeleteConfirm = true },
                             enabled = !saving,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         ) {
@@ -352,17 +380,11 @@ fun SpoolFormScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Delete this spool",
+                                text = stringResource(R.string.delete_this_spool),
                                 color = MaterialTheme.colorScheme.error,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Removes the spool and all of its history.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -371,22 +393,37 @@ fun SpoolFormScreen(
 
     if (showDeleteConfirm && spoolId != null && existing != null) {
         ConfirmDialog(
-            title = "Delete this spool permanently?",
+            title = stringResource(R.string.delete_spool_permanent),
             message = "\"${existing.name}\" and all of its prints and adjustments will be removed from this device. This can't be undone.",
-            confirmLabel = "Delete spool",
+            confirmLabel = stringResource(R.string.delete_spool),
             destructive = true,
             onConfirm = {
                 showDeleteConfirm = false
                 scope.launch {
                     saving = true
-                    val result = viewModel.deleteSpool(spoolId)
+                    val result = viewModel.deleteSpool(spoolId, requireNotNull(draft.baseRevision))
                     saving = false
                     result.onSuccess { onDeleted() }.onFailure {
-                        serverError = it.message ?: "Couldn't delete this spool."
+                        serverError = it.message ?: "Couldn’t delete this spool."
+                        conflict = it is InventoryConflictException
                     }
                 }
             },
             onDismiss = { showDeleteConfirm = false },
+        )
+    }
+
+    if (showDiscardConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.discard_title),
+            message = stringResource(R.string.discard_spool_message),
+            confirmLabel = stringResource(R.string.discard),
+            destructive = true,
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
         )
     }
 }

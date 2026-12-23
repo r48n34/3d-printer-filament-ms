@@ -1,8 +1,8 @@
 package com.spoolbook.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -32,10 +33,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,12 +47,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.spoolbook.app.R
 import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.AdjustmentRecord
+import com.spoolbook.app.domain.InventoryConflictException
 import com.spoolbook.app.domain.formatGramsCompact
 import com.spoolbook.app.domain.parseHexColor
 import com.spoolbook.app.domain.projectBalance
@@ -67,21 +73,20 @@ import com.spoolbook.app.ui.components.SectionLabel
 import com.spoolbook.app.ui.components.SpoolPickerDialog
 import com.spoolbook.app.ui.components.SpoolbookTextField
 import com.spoolbook.app.ui.components.SurfaceCard
-import com.spoolbook.app.ui.components.ledgersBySpool
 import com.spoolbook.app.ui.forms.AdjustmentDraft
 import com.spoolbook.app.ui.forms.AdjustmentDraftSaver
 import com.spoolbook.app.ui.forms.amountLabel
 import com.spoolbook.app.ui.forms.kindLabel
+import com.spoolbook.app.ui.forms.localDateTimeToInstant
 import com.spoolbook.app.ui.forms.nowDraft
 import com.spoolbook.app.ui.forms.parseDecimalInput
 import com.spoolbook.app.ui.forms.toDraft
 import com.spoolbook.app.ui.forms.validate
-import com.spoolbook.app.ui.theme.BrandInk
-import com.spoolbook.app.ui.theme.BrandLime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
-
-private val AdjustmentHeroMuted = Color(0xFFB9C9BD)
+import java.util.UUID
 
 @Composable
 fun AdjustmentFormScreen(
@@ -96,8 +101,10 @@ fun AdjustmentFormScreen(
     var saving by remember { mutableStateOf(false) }
     var attemptedSave by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
+    var conflict by remember { mutableStateOf(false) }
     var showSpoolPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
     val editing = adjustmentId != null
 
     val current = snapshot
@@ -108,15 +115,15 @@ fun AdjustmentFormScreen(
     val existing = adjustmentId?.let { id -> current.adjustments.firstOrNull { it.id == id } }
     if (editing && existing == null) {
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = { ScreenTopBar(title = "Edit adjustment", onBack = onBack) },
+            containerColor = Color.Transparent,
+            topBar = { ScreenTopBar(title = stringResource(R.string.edit_adjustment), onBack = onBack) },
         ) { inner ->
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.Outlined.History,
-                    title = "Adjustment not found",
-                    message = "This entry may have been deleted. Go back to see your latest history.",
-                    actionLabel = "Go back",
+                    title = stringResource(R.string.adjustment_not_found),
+                    message = stringResource(R.string.adjustment_not_found_message),
+                    actionLabel = stringResource(R.string.go_back),
                     onAction = onBack,
                 )
             }
@@ -124,88 +131,149 @@ fun AdjustmentFormScreen(
         return
     }
 
-    val initialDraft = remember(adjustmentId) {
-        if (existing != null) {
-            existing.toDraft()
-        } else {
-            val (date, hour, minute) = nowDraft()
-            AdjustmentDraft(
-                spoolId = initialSpoolId.orEmpty(),
-                kind = AdjustmentKind.REMOVE,
-                date = date,
-                hour = hour,
-                minute = minute,
-            )
+    val initialDraft =
+        remember(adjustmentId) {
+            if (existing != null) {
+                existing.toDraft()
+            } else {
+                val (date, hour, minute) = nowDraft()
+                AdjustmentDraft(
+                    spoolId = initialSpoolId.orEmpty(),
+                    kind = AdjustmentKind.REMOVE,
+                    date = date,
+                    hour = hour,
+                    minute = minute,
+                    recordId = UUID.randomUUID().toString(),
+                    createdAt = Instant.now(),
+                )
+            }
         }
-    }
     var draft by rememberSaveable(adjustmentId, stateSaver = AdjustmentDraftSaver) { mutableStateOf(initialDraft) }
+    var baselineDraft by rememberSaveable(adjustmentId, stateSaver = AdjustmentDraftSaver) { mutableStateOf(initialDraft) }
     val errors = draft.validate()
     val showErrors = attemptedSave
-    val ledgers = remember(current.spools, current.prints, current.adjustments) { current.ledgersBySpool() }
-    val remainingById = remember(ledgers) { ledgers.mapValues { it.value.balanceG } }
-    val selectableSpools = remember(current.spools, existing?.spoolId) {
-        current.spools
-            .filter { it.archivedAt == null || it.id == existing?.spoolId }
-            .sortedBy { it.name.lowercase() }
-    }
+    val dirty = draft != baselineDraft
+    val remainingById = current.remainingBySpoolId
+    val selectableSpools =
+        remember(current.spools, existing?.spoolId) {
+            current.spools
+                .filter { it.archivedAt == null || it.id == existing?.spoolId }
+                .sortedBy { it.name.lowercase() }
+        }
     val selectedSpool = current.spools.firstOrNull { it.id == draft.spoolId }
     val parsedAmount = parseDecimalInput(draft.amountG)
-    val amountValid = parsedAmount != null && (draft.kind == AdjustmentKind.SET && parsedAmount >= 0.0 || draft.kind != AdjustmentKind.SET && parsedAmount > 0.0)
-    val currentBalance = ledgers[draft.spoolId]?.balanceG
-    val projectedBalance = if (selectedSpool != null && parsedAmount != null && amountValid) {
-        val now = Instant.now()
-        val previewRecord = AdjustmentRecord(
-            id = existing?.id ?: "preview",
-            spoolId = selectedSpool.id,
-            kind = draft.kind,
-            amountG = parsedAmount,
-            reason = draft.reason.ifBlank { "Preview" },
-            adjustedAt = now,
-            createdAt = existing?.createdAt ?: now,
-            updatedAt = now,
-        )
-        projectBalance(
-            spool = selectedSpool,
-            existingPrints = current.prints,
-            existingAdjustments = current.adjustments,
-            candidateId = existing?.id,
-            candidateAdjustment = previewRecord,
-        )
-    } else null
-    val delta = if (projectedBalance != null && currentBalance != null) {
-        roundTo(projectedBalance - currentBalance, 2)
-    } else null
+    val amountValid =
+        parsedAmount != null &&
+            (draft.kind == AdjustmentKind.SET && parsedAmount >= 0.0 || draft.kind != AdjustmentKind.SET && parsedAmount > 0.0)
+    val currentBalance = current.remainingBySpoolId[draft.spoolId]
+    val projectedBalance by
+        produceState<Double?>(
+            initialValue = null,
+            current,
+            selectedSpool?.id,
+            parsedAmount,
+            draft.kind,
+            draft.date,
+            draft.hour,
+            draft.minute,
+            draft.createdAt,
+            existing?.id,
+        ) {
+            value =
+                if (selectedSpool == null || parsedAmount == null || !amountValid) {
+                    null
+                } else {
+                    val spool = selectedSpool
+                    val amount = parsedAmount
+                    val kind = draft.kind
+                    withContext(Dispatchers.Default) {
+                        val now = Instant.now()
+                        val previewRecord =
+                            AdjustmentRecord(
+                                id = existing?.id ?: draft.recordId.ifBlank { "preview" },
+                                spoolId = spool.id,
+                                kind = kind,
+                                amountG = amount,
+                                reason = draft.reason.ifBlank { "Preview" },
+                                adjustedAt = localDateTimeToInstant(draft.date, draft.hour, draft.minute),
+                                createdAt = existing?.createdAt ?: draft.createdAt ?: now,
+                                updatedAt = now,
+                            )
+                        projectBalance(
+                            spool = spool,
+                            existingPrints = current.prints,
+                            existingAdjustments = current.adjustments,
+                            replacedAdjustmentId = existing?.id,
+                            candidateAdjustment = previewRecord,
+                        )
+                    }
+                }
+        }
+    val projected = projectedBalance
+    val delta =
+        if (projected != null && currentBalance != null) {
+            roundTo(projected - currentBalance, 2)
+        } else {
+            null
+        }
     val targetArchived = selectedSpool?.archivedAt != null
     val accent = parseHexColor(selectedSpool?.color)?.let { Color(it) }
+
+    fun reloadLatest() {
+        val latest = adjustmentId?.let { id -> current.adjustments.firstOrNull { it.id == id } } ?: return
+        val fresh = latest.toDraft()
+        draft = fresh
+        baselineDraft = fresh
+        attemptedSave = false
+        conflict = false
+        serverError = null
+    }
 
     fun submit() {
         attemptedSave = true
         serverError = null
+        conflict = false
         if (saving || errors.hasErrors) return
+        saving = true
         scope.launch {
-            saving = true
             val result = viewModel.saveAdjustment(draft, adjustmentId)
             saving = false
             result.onSuccess { onSaved() }.onFailure {
                 serverError = it.message ?: "Couldn't save this adjustment. Please try again."
+                conflict = it is InventoryConflictException
             }
         }
     }
 
+    fun requestBack() {
+        when {
+            saving -> Unit
+            dirty -> showDiscardConfirm = true
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = saving || dirty) { requestBack() }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ScreenTopBar(title = if (editing) "Edit adjustment" else "Adjust filament", onBack = { if (!saving) onBack() }) },
+        containerColor = Color.Transparent,
+        topBar = {
+            ScreenTopBar(
+                title = if (editing) stringResource(R.string.edit_adjustment) else stringResource(R.string.adjust_stock),
+                onBack = ::requestBack,
+            )
+        },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                         PrimaryActionButton(
-                            text = when {
-                                saving -> "Saving…"
-                                editing -> "Save changes"
-                                else -> "Save adjustment"
-                            },
+                            text =
+                                when {
+                                    saving -> stringResource(R.string.saving)
+                                    editing -> stringResource(R.string.save_changes)
+                                    else -> "Save adjustment"
+                                },
                             onClick = ::submit,
                             modifier = Modifier.weight(1f),
                             enabled = !saving,
@@ -217,30 +285,25 @@ fun AdjustmentFormScreen(
         },
     ) { inner ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(inner),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                Text(
-                    text = if (editing) "Update this adjustment." else "Correct the spool balance.",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    text = "Log filament added, removed or wasted outside a print, or set the actual remaining weight.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (serverError != null) {
                 item { MessageBanner(serverError.orEmpty(), isError = true) }
             }
+            if (conflict && editing && existing != null) {
+                item {
+                    TextButton(onClick = ::reloadLatest) {
+                        Text(stringResource(R.string.reload_latest))
+                    }
+                }
+            }
             if (showErrors && errors.hasErrors) {
-                item { MessageBanner("Check the highlighted fields before saving this adjustment.", isError = true) }
+                item { MessageBanner(stringResource(R.string.check_fields), isError = true) }
             }
             if (!editing && selectableSpools.isEmpty()) {
                 item {
@@ -259,11 +322,11 @@ fun AdjustmentFormScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("The spool")
+                    SectionLabel(stringResource(R.string.spool))
                     SurfaceCard {
                         Column(modifier = Modifier.padding(16.dp)) {
                             PickerField(
-                                label = "Spool",
+                                label = stringResource(R.string.spool),
                                 value = selectedSpool?.name ?: if (draft.spoolId.isNotBlank()) "Unavailable spool" else "",
                                 placeholder = "Choose a filament spool",
                                 onClick = { showSpoolPicker = true },
@@ -277,21 +340,22 @@ fun AdjustmentFormScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("What happened?")
+                    SectionLabel(stringResource(R.string.adjustment))
                     SurfaceCard {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
                             AdjustmentKind.entries.forEach { kind ->
                                 val selected = draft.kind == kind
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 6.dp)
-                                        .selectable(
-                                            selected = selected,
-                                            enabled = !saving,
-                                            role = Role.RadioButton,
-                                            onClick = { draft = draft.copy(kind = kind) },
-                                        ),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 6.dp)
+                                            .selectable(
+                                                selected = selected,
+                                                enabled = !saving,
+                                                role = Role.RadioButton,
+                                                onClick = { draft = draft.copy(kind = kind) },
+                                            ),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     RadioButton(
@@ -299,20 +363,17 @@ fun AdjustmentFormScreen(
                                         onClick = null,
                                         enabled = !saving,
                                     )
-                                    Column(modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 12.dp)) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Column(modifier = Modifier.weight(1f).padding(top = 12.dp, bottom = 12.dp, end = 12.dp)) {
                                         Text(
                                             text = kindLabel(kind),
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(
-                                            text = when (kind) {
-                                                AdjustmentKind.ADD -> "Filament returned, reweighed higher, or added outside a print."
-                                                AdjustmentKind.REMOVE -> "Waste, purges, snags, or filament used without a print record."
-                                                AdjustmentKind.SET -> "Count what's physically left and correct the tracked balance."
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color =
+                                                if (selected) {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
                                         )
                                     }
                                 }
@@ -323,7 +384,7 @@ fun AdjustmentFormScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("The amount")
+                    SectionLabel(stringResource(R.string.balance_change))
                     SurfaceCard {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -341,12 +402,13 @@ fun AdjustmentFormScreen(
                             SpoolbookTextField(
                                 value = draft.reason,
                                 onValueChange = { draft = draft.copy(reason = it) },
-                                label = "Reason",
-                                placeholder = when (draft.kind) {
-                                    AdjustmentKind.ADD -> "e.g. Returned unused filament"
-                                    AdjustmentKind.REMOVE -> "e.g. Nozzle purge and failed test"
-                                    AdjustmentKind.SET -> "e.g. Monthly shelf count"
-                                },
+                                label = stringResource(R.string.reason),
+                                placeholder =
+                                    when (draft.kind) {
+                                        AdjustmentKind.ADD -> "e.g. Returned unused filament"
+                                        AdjustmentKind.REMOVE -> "e.g. Nozzle purge and failed test"
+                                        AdjustmentKind.SET -> "e.g. Monthly shelf count"
+                                    },
                                 error = errors.reason.takeIf { showErrors },
                                 enabled = !saving,
                             )
@@ -364,107 +426,125 @@ fun AdjustmentFormScreen(
                 }
             }
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(BrandInk)
-                        .padding(18.dp),
-                ) {
-                    Text(
-                        text = "Balance preview",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color(0xFFFBFCF8),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    if (projectedBalance != null) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (editing) "Balance after editing" else "Balance after saving",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = AdjustmentHeroMuted,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = formatGramsCompact(projectedBalance),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = if (projectedBalance < 0.0) Color(0xFFFFB4A8) else Color(0xFFFBFCF8),
-                                )
-                            }
-                            if (currentBalance != null && delta != null) {
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("Current balance", style = MaterialTheme.typography.bodySmall, color = AdjustmentHeroMuted)
+                SurfaceCard {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Summary",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        if (projected != null) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Remaining after",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     Spacer(Modifier.height(3.dp))
                                     Text(
-                                        text = formatGramsCompact(currentBalance),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = AdjustmentHeroMuted,
+                                        text = formatGramsCompact(projected),
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color =
+                                            if (projected <
+                                                0.0
+                                            ) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                    )
+                                }
+                                if (currentBalance != null && delta != null) {
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            "Current balance",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = formatGramsCompact(currentBalance),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(Modifier.height(12.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(10.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(accent ?: MaterialTheme.colorScheme.primary),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = selectedSpool?.name.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (delta != null) {
+                                    val effect =
+                                        when (draft.kind) {
+                                            AdjustmentKind.ADD -> "adds ${formatGramsCompact(delta)}"
+                                            AdjustmentKind.REMOVE ->
+                                                if (delta <=
+                                                    0.0
+                                                ) {
+                                                    "removes ${formatGramsCompact(-delta)}"
+                                                } else {
+                                                    "adds ${formatGramsCompact(delta)}"
+                                                }
+                                            AdjustmentKind.SET ->
+                                                when {
+                                                    delta > 0.0 -> "adds ${formatGramsCompact(delta)}"
+                                                    delta < 0.0 -> "removes ${formatGramsCompact(-delta)}"
+                                                    else -> "no change"
+                                                }
+                                        }
+                                    Text(
+                                        effect,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-                        Spacer(Modifier.height(12.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(accent ?: BrandLime),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = selectedSpool?.name.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFFFBFCF8),
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (delta != null) {
-                                val effect = when (draft.kind) {
-                                    AdjustmentKind.ADD -> "adds ${formatGramsCompact(delta)}"
-                                    AdjustmentKind.REMOVE -> if (delta <= 0.0) "removes ${formatGramsCompact(-delta)}" else "adds ${formatGramsCompact(delta)}"
-                                    AdjustmentKind.SET -> when {
-                                        delta > 0.0 -> "adds ${formatGramsCompact(delta)}"
-                                        delta < 0.0 -> "removes ${formatGramsCompact(-delta)}"
-                                        else -> "no change"
-                                    }
-                                }
-                                Text(effect, style = MaterialTheme.typography.bodySmall, color = BrandLime, fontWeight = FontWeight.SemiBold)
+                            if (projected < 0.0) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "This adjustment will leave the spool below zero.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
                             }
-                        }
-                        if (projectedBalance < 0.0) {
-                            Spacer(Modifier.height(8.dp))
+                        } else {
                             Text(
-                                text = "This adjustment leaves the spool below zero. You can still save it, and we'll flag the negative balance on your shelf.",
+                                text = "Enter an amount to preview the new balance.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFFFC9BF),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    } else {
-                        Text(
-                            text = if (draft.kind == AdjustmentKind.SET) {
-                                "Choose a spool and enter its actual remaining weight to preview the corrected balance."
-                            } else {
-                                "Choose a spool and enter an amount greater than zero to preview the new balance."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AdjustmentHeroMuted,
-                        )
                     }
                 }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Notes")
+                    SectionLabel(stringResource(R.string.notes))
                     SurfaceCard {
                         Column(modifier = Modifier.padding(16.dp)) {
                             SpoolbookTextField(
                                 value = draft.notes,
                                 onValueChange = { draft = draft.copy(notes = it) },
-                                label = "Notes (optional)",
+                                label = stringResource(R.string.notes_optional),
                                 placeholder = "Anything worth remembering about this adjustment…",
                                 singleLine = false,
                                 minLines = 3,
@@ -474,7 +554,7 @@ fun AdjustmentFormScreen(
                     }
                 }
             }
-            if (editing && adjustmentId != null) {
+            if (adjustmentId != null) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -483,7 +563,7 @@ fun AdjustmentFormScreen(
                         OutlinedButton(
                             onClick = { showDeleteConfirm = true },
                             enabled = !saving,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         ) {
@@ -494,14 +574,12 @@ fun AdjustmentFormScreen(
                                 modifier = Modifier.size(19.dp),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Delete this adjustment", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stringResource(R.string.delete_this_adjustment),
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Deleting it removes its effect from the spool balance.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -525,22 +603,41 @@ fun AdjustmentFormScreen(
 
     if (showDeleteConfirm && adjustmentId != null) {
         ConfirmDialog(
-            title = "Delete this adjustment?",
+            title = stringResource(R.string.delete_adjustment_title),
             message = "The entry will be removed from history and its effect will be taken out of the spool balance. This can't be undone.",
             confirmLabel = "Delete adjustment",
             destructive = true,
             onConfirm = {
                 showDeleteConfirm = false
+                saving = true
                 scope.launch {
-                    saving = true
-                    val result = viewModel.deleteAdjustment(adjustmentId)
+                    val result =
+                        existing?.let {
+                            viewModel.deleteAdjustmentRecord(it, expectedRevision = requireNotNull(draft.baseRevision))
+                        }
+                            ?: Result.failure(IllegalStateException("This adjustment is no longer available."))
                     saving = false
                     result.onSuccess { onSaved() }.onFailure {
                         serverError = it.message ?: "Couldn't delete this adjustment."
+                        conflict = it is InventoryConflictException
                     }
                 }
             },
             onDismiss = { showDeleteConfirm = false },
+        )
+    }
+
+    if (showDiscardConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.discard_title),
+            message = stringResource(R.string.discard_adjustment_message),
+            confirmLabel = stringResource(R.string.discard),
+            destructive = true,
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
         )
     }
 }

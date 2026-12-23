@@ -1,7 +1,7 @@
 package com.spoolbook.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,27 +30,31 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.spoolbook.app.R
+import com.spoolbook.app.domain.InventoryConflictException
 import com.spoolbook.app.domain.PrintRecord
+import com.spoolbook.app.domain.estimatedCost
 import com.spoolbook.app.domain.formatGramsCompact
 import com.spoolbook.app.domain.formatMoney
 import com.spoolbook.app.domain.printTotalG
 import com.spoolbook.app.domain.projectBalance
-import com.spoolbook.app.domain.roundTo
 import com.spoolbook.app.ui.InventoryViewModel
 import com.spoolbook.app.ui.components.ConfirmDialog
 import com.spoolbook.app.ui.components.DateTimeFields
@@ -64,20 +68,19 @@ import com.spoolbook.app.ui.components.SectionLabel
 import com.spoolbook.app.ui.components.SpoolPickerDialog
 import com.spoolbook.app.ui.components.SpoolbookTextField
 import com.spoolbook.app.ui.components.SurfaceCard
-import com.spoolbook.app.ui.components.ledgersBySpool
 import com.spoolbook.app.ui.forms.PrintDraft
 import com.spoolbook.app.ui.forms.PrintDraftSaver
+import com.spoolbook.app.ui.forms.localDateTimeToInstant
 import com.spoolbook.app.ui.forms.nowDraft
 import com.spoolbook.app.ui.forms.parseDecimalInput
 import com.spoolbook.app.ui.forms.parseWholeNumberInput
 import com.spoolbook.app.ui.forms.toDraft
 import com.spoolbook.app.ui.forms.validate
-import com.spoolbook.app.ui.theme.BrandInk
-import com.spoolbook.app.ui.theme.BrandLime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
-
-private val PrintHeroMuted = Color(0xFFB9C9BD)
+import java.util.UUID
 
 @Composable
 fun PrintFormScreen(
@@ -92,8 +95,10 @@ fun PrintFormScreen(
     var saving by remember { mutableStateOf(false) }
     var attemptedSave by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
+    var conflict by remember { mutableStateOf(false) }
     var showSpoolPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
     val editing = printId != null
 
     val current = snapshot
@@ -104,15 +109,15 @@ fun PrintFormScreen(
     val existing = printId?.let { id -> current.prints.firstOrNull { it.id == id } }
     if (editing && existing == null) {
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = { ScreenTopBar(title = "Edit print", onBack = onBack) },
+            containerColor = Color.Transparent,
+            topBar = { ScreenTopBar(title = stringResource(R.string.edit_print), onBack = onBack) },
         ) { inner ->
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.Outlined.History,
-                    title = "Print not found",
-                    message = "This print entry may have been deleted. Go back to see your latest history.",
-                    actionLabel = "Go back",
+                    title = stringResource(R.string.print_not_found),
+                    message = stringResource(R.string.print_not_found_message),
+                    actionLabel = stringResource(R.string.go_back),
                     onAction = onBack,
                 )
             }
@@ -120,94 +125,161 @@ fun PrintFormScreen(
         return
     }
 
-    val initialDraft = remember(printId) {
-        if (existing != null) {
-            existing.toDraft()
-        } else {
-            val (date, hour, minute) = nowDraft()
-            PrintDraft(
-                spoolId = initialSpoolId.orEmpty(),
-                date = date,
-                hour = hour,
-                minute = minute,
-            )
+    val firstActiveSpoolId =
+        remember(current.spools) {
+            current.spools
+                .filter { it.archivedAt == null }
+                .minByOrNull { it.name.lowercase() }
+                ?.id
         }
-    }
+    val initialDraft =
+        remember(printId, firstActiveSpoolId) {
+            if (existing != null) {
+                existing.toDraft()
+            } else {
+                val (date, hour, minute) = nowDraft()
+                PrintDraft(
+                    spoolId = (initialSpoolId ?: firstActiveSpoolId).orEmpty(),
+                    date = date,
+                    hour = hour,
+                    minute = minute,
+                    recordId = UUID.randomUUID().toString(),
+                    createdAt = Instant.now(),
+                )
+            }
+        }
     var draft by rememberSaveable(printId, stateSaver = PrintDraftSaver) { mutableStateOf(initialDraft) }
+    var baselineDraft by rememberSaveable(printId, stateSaver = PrintDraftSaver) { mutableStateOf(initialDraft) }
     val errors = draft.validate()
     val showErrors = attemptedSave
-    val ledgers = remember(current.spools, current.prints, current.adjustments) { current.ledgersBySpool() }
-    val remainingById = remember(ledgers) { ledgers.mapValues { it.value.balanceG } }
-    val selectableSpools = remember(current.spools, existing?.spoolId) {
-        current.spools
-            .filter { it.archivedAt == null || it.id == existing?.spoolId }
-            .sortedBy { it.name.lowercase() }
-    }
+    val dirty = draft != baselineDraft
+    val remainingById = current.remainingBySpoolId
+    val selectableSpools =
+        remember(current.spools, existing?.spoolId) {
+            current.spools
+                .filter { it.archivedAt == null || it.id == existing?.spoolId }
+                .sortedBy { it.name.lowercase() }
+        }
 
     val selectedSpool = current.spools.firstOrNull { it.id == draft.spoolId }
     val quantity = parseWholeNumberInput(draft.quantity)?.takeIf { it > 0 }
     val gramsPerItem = parseDecimalInput(draft.gramsPerItem)?.takeIf { it > 0.0 }
     val hasValidNumbers = quantity != null && gramsPerItem != null
     val previewTotal = if (hasValidNumbers) printTotalG(quantity!!, gramsPerItem!!) else null
-    val estimatedCost = if (previewTotal != null && selectedSpool?.purchasePrice != null && selectedSpool.initialWeightG > 0.0) {
-        roundTo(selectedSpool.purchasePrice * previewTotal / selectedSpool.initialWeightG, 4)
-    } else null
-    val previewCostLabel = estimatedCost?.let { formatMoney(it, selectedSpool?.purchaseCurrency) }
-        ?: if (previewTotal != null && selectedSpool != null) "Not priced" else "—"
-    val projectedBalance = if (previewTotal != null && quantity != null && gramsPerItem != null && selectedSpool != null) {
-        val now = Instant.now()
-        val previewRecord = PrintRecord(
-            id = existing?.id ?: "preview",
-            spoolId = selectedSpool.id,
-            projectName = draft.projectName.ifBlank { "Preview" },
-            quantity = quantity,
-            gramsPerItem = gramsPerItem,
-            printedAt = now,
-            createdAt = existing?.createdAt ?: now,
-            updatedAt = now,
-        )
-        projectBalance(
-            spool = selectedSpool,
-            existingPrints = current.prints,
-            existingAdjustments = current.adjustments,
-            candidateId = existing?.id,
-            candidatePrint = previewRecord,
-        )
-    } else null
+    val previewCost =
+        if (previewTotal != null && selectedSpool != null) {
+            estimatedCost(selectedSpool.purchasePrice, selectedSpool.initialWeightG, previewTotal)
+        } else {
+            null
+        }
+    val previewCostLabel =
+        previewCost?.let { formatMoney(it, selectedSpool?.purchaseCurrency) }
+            ?: if (previewTotal != null && selectedSpool != null) "Not priced" else "—"
+    val projectedBalance by
+        produceState<Double?>(
+            initialValue = null,
+            current,
+            quantity,
+            gramsPerItem,
+            selectedSpool?.id,
+            draft.date,
+            draft.hour,
+            draft.minute,
+            draft.createdAt,
+            existing?.id,
+        ) {
+            value =
+                if (quantity == null || gramsPerItem == null || selectedSpool == null) {
+                    null
+                } else {
+                    val spool = selectedSpool
+                    val previewQuantity = quantity
+                    val previewGrams = gramsPerItem
+                    withContext(Dispatchers.Default) {
+                        val now = Instant.now()
+                        val previewRecord =
+                            PrintRecord(
+                                id = existing?.id ?: draft.recordId.ifBlank { "preview" },
+                                spoolId = spool.id,
+                                projectName = draft.projectName.ifBlank { "Preview" },
+                                quantity = previewQuantity,
+                                gramsPerItem = previewGrams,
+                                printedAt = localDateTimeToInstant(draft.date, draft.hour, draft.minute),
+                                createdAt = existing?.createdAt ?: draft.createdAt ?: now,
+                                updatedAt = now,
+                            )
+                        projectBalance(
+                            spool = spool,
+                            existingPrints = current.prints,
+                            existingAdjustments = current.adjustments,
+                            replacedPrintId = existing?.id,
+                            candidatePrint = previewRecord,
+                        )
+                    }
+                }
+        }
+    val projected = projectedBalance
     val targetArchived = selectedSpool?.archivedAt != null
+
+    fun reloadLatest() {
+        val latest = printId?.let { id -> current.prints.firstOrNull { it.id == id } } ?: return
+        val fresh = latest.toDraft()
+        draft = fresh
+        baselineDraft = fresh
+        attemptedSave = false
+        conflict = false
+        serverError = null
+    }
 
     fun submit() {
         attemptedSave = true
         serverError = null
+        conflict = false
         if (saving || errors.hasErrors) return
+        saving = true
         scope.launch {
-            saving = true
             val result = viewModel.savePrint(draft, printId)
             saving = false
             result.onSuccess { onSaved() }.onFailure {
                 serverError = it.message ?: "Couldn't save this print. Please try again."
+                conflict = it is InventoryConflictException
             }
         }
     }
 
+    fun requestBack() {
+        when {
+            saving -> Unit
+            dirty -> showDiscardConfirm = true
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = saving || dirty) { requestBack() }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ScreenTopBar(title = if (editing) "Edit print" else "Log print", onBack = { if (!saving) onBack() }) },
+        containerColor = Color.Transparent,
+        topBar = {
+            ScreenTopBar(
+                title = if (editing) stringResource(R.string.edit_print) else stringResource(R.string.log_print),
+                onBack = ::requestBack,
+            )
+        },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                         PrimaryActionButton(
-                            text = when {
-                                saving -> "Saving…"
-                                editing -> "Save changes"
-                                else -> "Log print"
-                            },
+                            text =
+                                when {
+                                    saving -> stringResource(R.string.saving)
+                                    editing -> stringResource(R.string.save_changes)
+                                    else -> stringResource(R.string.log_print)
+                                },
                             onClick = ::submit,
                             modifier = Modifier.weight(1f),
                             enabled = !saving,
-                            icon = if (editing) Icons.Outlined.Check else Icons.Outlined.Add,
+                            icon = if (editing) Icons.Outlined.Check else Icons.Outlined.Print,
                         )
                     }
                 }
@@ -215,34 +287,25 @@ fun PrintFormScreen(
         },
     ) { inner ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(inner),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                Text(
-                    text = if (editing) "Update this print." else "What came off the bed?",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    text = if (editing) {
-                        "Changing the spool, quantity, or weight recalculates both spools' balances automatically."
-                    } else {
-                        "Pick a spool, describe the project, and enter how much filament it used."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (serverError != null) {
                 item { MessageBanner(serverError.orEmpty(), isError = true) }
             }
+            if (conflict && editing && existing != null) {
+                item {
+                    TextButton(onClick = ::reloadLatest) {
+                        Text(stringResource(R.string.reload_latest))
+                    }
+                }
+            }
             if (showErrors && errors.hasErrors) {
-                item { MessageBanner("Check the highlighted fields before saving this print.", isError = true) }
+                item { MessageBanner(stringResource(R.string.check_fields), isError = true) }
             }
             if (!editing && selectableSpools.isEmpty()) {
                 item {
@@ -261,14 +324,14 @@ fun PrintFormScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("The print")
+                    SectionLabel(stringResource(R.string.print_details))
                     SurfaceCard {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             PickerField(
-                                label = "Spool",
+                                label = stringResource(R.string.spool),
                                 value = selectedSpool?.name ?: if (draft.spoolId.isNotBlank()) "Unavailable spool" else "",
                                 placeholder = "Choose a filament spool",
                                 onClick = { showSpoolPicker = true },
@@ -279,7 +342,7 @@ fun PrintFormScreen(
                             SpoolbookTextField(
                                 value = draft.projectName,
                                 onValueChange = { draft = draft.copy(projectName = it) },
-                                label = "Project name",
+                                label = stringResource(R.string.project_name),
                                 placeholder = "e.g. Desk cable clips",
                                 error = errors.projectName.takeIf { showErrors },
                                 enabled = !saving,
@@ -288,7 +351,7 @@ fun PrintFormScreen(
                                 SpoolbookTextField(
                                     value = draft.quantity,
                                     onValueChange = { draft = draft.copy(quantity = it) },
-                                    label = "Quantity",
+                                    label = stringResource(R.string.quantity),
                                     placeholder = "1",
                                     error = errors.quantity.takeIf { showErrors },
                                     enabled = !saving,
@@ -298,7 +361,7 @@ fun PrintFormScreen(
                                 SpoolbookTextField(
                                     value = draft.gramsPerItem,
                                     onValueChange = { draft = draft.copy(gramsPerItem = it) },
-                                    label = "Grams per item",
+                                    label = stringResource(R.string.grams_per_item),
                                     placeholder = "e.g. 42.5",
                                     error = errors.gramsPerItem.takeIf { showErrors },
                                     enabled = !saving,
@@ -320,82 +383,93 @@ fun PrintFormScreen(
                 }
             }
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(BrandInk)
-                        .padding(18.dp),
-                ) {
-                    Text(
-                        text = "Print preview",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color(0xFFFBFCF8),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Total filament", style = MaterialTheme.typography.bodySmall, color = PrintHeroMuted)
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = previewTotal?.let(::formatGramsCompact) ?: "—",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = Color(0xFFFBFCF8),
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Estimated cost", style = MaterialTheme.typography.bodySmall, color = PrintHeroMuted)
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = previewCostLabel,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Color(0xFFFBFCF8),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-                    Spacer(Modifier.height(12.dp))
-                    if (projectedBalance != null) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Balance after this print",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = PrintHeroMuted,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = formatGramsCompact(projectedBalance),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (projectedBalance < 0.0) Color(0xFFFFB4A8) else BrandLime,
-                            )
-                        }
-                        if (projectedBalance < 0.0) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "This print takes the spool below zero. You can still log it, and we'll flag the negative balance on your shelf.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFFFC9BF),
-                            )
-                        }
-                    } else {
+                SurfaceCard {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Choose a spool and enter a quantity and weight per item to preview usage, cost, and remaining stock.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PrintHeroMuted,
+                            text = stringResource(R.string.summary),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Spacer(Modifier.height(12.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.total_used),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = previewTotal?.let(::formatGramsCompact) ?: "—",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    stringResource(R.string.estimated_cost),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = previewCostLabel,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(12.dp))
+                        if (projected != null) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.remaining_after),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = formatGramsCompact(projected),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color =
+                                        if (projected <
+                                            0.0
+                                        ) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                )
+                            }
+                            if (projected < 0.0) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "This print will leave the spool below zero.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "Enter a quantity and weight to preview the result.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Notes")
+                    SectionLabel(stringResource(R.string.notes))
                     SurfaceCard {
                         Column(modifier = Modifier.padding(16.dp)) {
                             SpoolbookTextField(
                                 value = draft.notes,
                                 onValueChange = { draft = draft.copy(notes = it) },
-                                label = "Notes (optional)",
+                                label = stringResource(R.string.notes_optional),
                                 placeholder = "Failed supports, settings, or anything worth remembering…",
                                 singleLine = false,
                                 minLines = 3,
@@ -405,7 +479,7 @@ fun PrintFormScreen(
                     }
                 }
             }
-            if (editing && printId != null) {
+            if (printId != null) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -414,7 +488,7 @@ fun PrintFormScreen(
                         OutlinedButton(
                             onClick = { showDeleteConfirm = true },
                             enabled = !saving,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         ) {
@@ -425,14 +499,12 @@ fun PrintFormScreen(
                                 modifier = Modifier.size(19.dp),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Delete this print", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stringResource(R.string.delete_this_print),
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "The filament used will be added back to the spool.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -456,22 +528,41 @@ fun PrintFormScreen(
 
     if (showDeleteConfirm && printId != null) {
         ConfirmDialog(
-            title = "Delete this print?",
+            title = stringResource(R.string.delete_print_title),
             message = "The entry will be removed from history and its filament will be added back to the spool. This can't be undone.",
             confirmLabel = "Delete print",
             destructive = true,
             onConfirm = {
                 showDeleteConfirm = false
+                saving = true
                 scope.launch {
-                    saving = true
-                    val result = viewModel.deletePrint(printId)
+                    val result =
+                        existing?.let {
+                            viewModel.deletePrintRecord(it, expectedRevision = requireNotNull(draft.baseRevision))
+                        }
+                            ?: Result.failure(IllegalStateException("This print is no longer available."))
                     saving = false
                     result.onSuccess { onSaved() }.onFailure {
                         serverError = it.message ?: "Couldn't delete this print."
+                        conflict = it is InventoryConflictException
                     }
                 }
             },
             onDismiss = { showDeleteConfirm = false },
+        )
+    }
+
+    if (showDiscardConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.discard_title),
+            message = stringResource(R.string.discard_print_message),
+            confirmLabel = stringResource(R.string.discard),
+            destructive = true,
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
         )
     }
 }

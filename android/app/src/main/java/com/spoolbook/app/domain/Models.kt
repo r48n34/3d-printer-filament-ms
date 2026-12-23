@@ -3,17 +3,19 @@ package com.spoolbook.app.domain
 import java.time.Instant
 import java.time.LocalDate
 
-enum class FilamentMaterial(val label: String) {
+enum class FilamentMaterial(
+    val label: String,
+) {
     PLA("PLA"),
     PETG("PETG"),
     TPU("TPU"),
     ABS("ABS"),
     ASA("ASA"),
-    OTHER("Other");
+    OTHER("Other"),
+    ;
 
     companion object {
-        fun fromWire(value: String?): FilamentMaterial? =
-            entries.firstOrNull { it.label == value || it.name == value }
+        fun fromWire(value: String?): FilamentMaterial? = entries.firstOrNull { it.label == value || it.name == value }
     }
 }
 
@@ -32,6 +34,8 @@ data class Spool(
     val archivedAt: Instant? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** Internal optimistic-concurrency version. It is deliberately not part of backups. */
+    val revision: Long = 1,
 )
 
 data class PrintRecord(
@@ -44,12 +48,16 @@ data class PrintRecord(
     val notes: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val revision: Long = 1,
 )
 
-enum class AdjustmentKind(val wire: String) {
+enum class AdjustmentKind(
+    val wire: String,
+) {
     ADD("add"),
     REMOVE("remove"),
-    SET("set");
+    SET("set"),
+    ;
 
     companion object {
         fun fromWire(value: String): AdjustmentKind? = entries.firstOrNull { it.wire == value }
@@ -66,6 +74,7 @@ data class AdjustmentRecord(
     val notes: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val revision: Long = 1,
 )
 
 enum class EntryType { PRINT, ADJUSTMENT }
@@ -85,33 +94,39 @@ data class ActivityItem(
     val adjustmentKind: AdjustmentKind? = null,
     val amountG: Double? = null,
     val reason: String? = null,
+    /** Internal concurrency version; never exported in Spoolbook v1 backups. */
+    val revision: Long = 1,
 )
 
-fun PrintRecord.toActivity() = ActivityItem(
-    id = id,
-    spoolId = spoolId,
-    type = EntryType.PRINT,
-    occurredAt = printedAt,
-    createdAt = createdAt,
-    updatedAt = updatedAt,
-    notes = notes,
-    projectName = projectName,
-    quantity = quantity,
-    gramsPerItem = gramsPerItem,
-)
+fun PrintRecord.toActivity() =
+    ActivityItem(
+        id = id,
+        spoolId = spoolId,
+        type = EntryType.PRINT,
+        occurredAt = printedAt,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        notes = notes,
+        projectName = projectName,
+        quantity = quantity,
+        gramsPerItem = gramsPerItem,
+        revision = revision,
+    )
 
-fun AdjustmentRecord.toActivity() = ActivityItem(
-    id = id,
-    spoolId = spoolId,
-    type = EntryType.ADJUSTMENT,
-    occurredAt = adjustedAt,
-    createdAt = createdAt,
-    updatedAt = updatedAt,
-    notes = notes,
-    adjustmentKind = kind,
-    amountG = amountG,
-    reason = reason,
-)
+fun AdjustmentRecord.toActivity() =
+    ActivityItem(
+        id = id,
+        spoolId = spoolId,
+        type = EntryType.ADJUSTMENT,
+        occurredAt = adjustedAt,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        notes = notes,
+        adjustmentKind = kind,
+        amountG = amountG,
+        reason = reason,
+        revision = revision,
+    )
 
 data class LedgerLine(
     val activity: ActivityItem,

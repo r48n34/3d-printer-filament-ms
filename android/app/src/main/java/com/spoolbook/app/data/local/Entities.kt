@@ -21,6 +21,7 @@ data class SpoolEntity(
     val archivedAt: String?,
     val createdAt: String,
     val updatedAt: String,
+    val revision: Long = 1,
 )
 
 @Entity(
@@ -46,6 +47,7 @@ data class PrintEntity(
     val notes: String?,
     val createdAt: String,
     val updatedAt: String,
+    val revision: Long = 1,
 )
 
 @Entity(
@@ -71,4 +73,5 @@ data class AdjustmentEntity(
     val notes: String?,
     val createdAt: String,
     val updatedAt: String,
+    val revision: Long = 1,
 )

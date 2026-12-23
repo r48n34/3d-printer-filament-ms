@@ -22,26 +22,29 @@ import java.time.LocalDate
 class BackupCodecTest {
     private val invalidBackupMessage = "This file isn't a valid Spoolbook backup."
     private val exportedAt = Instant.parse("2026-07-20T10:00:00Z")
-    private val spool = Spool(
-        id = "spool-1",
-        name = "PETG Black",
-        initialWeightG = 1000.0,
-        material = FilamentMaterial.PETG,
-        createdAt = Instant.parse("2026-07-20T10:00:00Z"),
-        updatedAt = Instant.parse("2026-07-20T10:00:00Z"),
-    )
-    private val print = PrintRecord(
-        id = "print-1",
-        spoolId = spool.id,
-        projectName = "Bracket",
-        quantity = 2,
-        gramsPerItem = 13.0,
-        printedAt = Instant.parse("2026-07-20T11:00:00Z"),
-        createdAt = Instant.parse("2026-07-20T11:00:00Z"),
-        updatedAt = Instant.parse("2026-07-20T11:00:00Z"),
-    )
+    private val spool =
+        Spool(
+            id = "spool-1",
+            name = "PETG Black",
+            initialWeightG = 1000.0,
+            material = FilamentMaterial.PETG,
+            createdAt = Instant.parse("2026-07-20T10:00:00Z"),
+            updatedAt = Instant.parse("2026-07-20T10:00:00Z"),
+        )
+    private val print =
+        PrintRecord(
+            id = "print-1",
+            spoolId = spool.id,
+            projectName = "Bracket",
+            quantity = 2,
+            gramsPerItem = 13.0,
+            printedAt = Instant.parse("2026-07-20T11:00:00Z"),
+            createdAt = Instant.parse("2026-07-20T11:00:00Z"),
+            updatedAt = Instant.parse("2026-07-20T11:00:00Z"),
+        )
 
-    private val validWebBackup = """
+    private val validWebBackup =
+        """
         {
           "app": "spoolbook",
           "version": 1,
@@ -66,21 +69,40 @@ class BackupCodecTest {
           }],
           "adjustments": []
         }
-    """.trimIndent()
+        """.trimIndent()
 
     private fun validResult(source: String = validWebBackup): ValidatedBackup =
         (BackupCodec.parse(source) as BackupParseResult.Valid).backup
 
-    private fun invalidMessage(source: String): String =
-        (BackupCodec.parse(source) as BackupParseResult.Invalid).message
+    private fun invalidMessage(source: String): String = (BackupCodec.parse(source) as BackupParseResult.Invalid).message
 
     @Test
     fun parsesVersionOneWebBackup() {
         val parsed = validResult()
-        assertEquals("PETG Black", parsed.snapshot.spools.single().name)
-        assertEquals(FilamentMaterial.PETG, parsed.snapshot.spools.single().material)
-        assertEquals("Bracket", parsed.snapshot.prints.single().projectName)
-        assertEquals(2, parsed.snapshot.prints.single().quantity)
+        assertEquals(
+            "PETG Black",
+            parsed.snapshot.spools
+                .single()
+                .name,
+        )
+        assertEquals(
+            FilamentMaterial.PETG,
+            parsed.snapshot.spools
+                .single()
+                .material,
+        )
+        assertEquals(
+            "Bracket",
+            parsed.snapshot.prints
+                .single()
+                .projectName,
+        )
+        assertEquals(
+            2,
+            parsed.snapshot.prints
+                .single()
+                .quantity,
+        )
         assertEquals(Instant.parse("2026-07-20T10:00:00Z"), parsed.exportedAt)
         val preview = parsed.preview()
         assertEquals(1, preview.spoolCount)
@@ -92,26 +114,35 @@ class BackupCodecTest {
 
     @Test
     fun acceptsWebPurchaseDatesSerializedAsIsoTimestamps() {
-        val withUtcTimestamp = validWebBackup.replace(
-            "\"material\": \"PETG\",",
-            "\"material\": \"PETG\", \"purchaseDate\": \"2026-10-02T00:00:00.000Z\",",
-        )
+        val withUtcTimestamp =
+            validWebBackup.replace(
+                "\"material\": \"PETG\",",
+                "\"material\": \"PETG\", \"purchaseDate\": \"2026-10-02T00:00:00.000Z\",",
+            )
         assertEquals(
             LocalDate.of(2026, 10, 2),
-            validResult(withUtcTimestamp).snapshot.spools.single().purchaseDate,
+            validResult(withUtcTimestamp)
+                .snapshot.spools
+                .single()
+                .purchaseDate,
         )
-        val withOffsetTimestamp = withUtcTimestamp.replace(
-            "2026-10-02T00:00:00.000Z",
-            "2026-10-02T23:30:00+08:00",
-        )
+        val withOffsetTimestamp =
+            withUtcTimestamp.replace(
+                "2026-10-02T00:00:00.000Z",
+                "2026-10-02T23:30:00+08:00",
+            )
         assertEquals(
             LocalDate.of(2026, 10, 2),
-            validResult(withOffsetTimestamp).snapshot.spools.single().purchaseDate,
+            validResult(withOffsetTimestamp)
+                .snapshot.spools
+                .single()
+                .purchaseDate,
         )
-        val withInvalidDate = withUtcTimestamp.replace(
-            "2026-10-02T00:00:00.000Z",
-            "2026-13-40T00:00:00Z",
-        )
+        val withInvalidDate =
+            withUtcTimestamp.replace(
+                "2026-10-02T00:00:00.000Z",
+                "2026-13-40T00:00:00Z",
+            )
         assertEquals(invalidBackupMessage, invalidMessage(withInvalidDate))
     }
 
@@ -124,16 +155,24 @@ class BackupCodecTest {
 
     @Test
     fun rejectsDuplicateIdsRequiredFieldsAndWrongSchemaVersion() {
-        val secondPrint = validWebBackup.substringAfter("\"prints\": [").substringBefore("],").trim().removeSuffix(",")
-        val withDuplicate = validWebBackup.replace(
-            "\"prints\": [$secondPrint]",
-            "\"prints\": [$secondPrint, $secondPrint]",
-        )
+        val secondPrint =
+            validWebBackup
+                .substringAfter("\"prints\": [")
+                .substringBefore("],")
+                .trim()
+                .removeSuffix(",")
+        val withDuplicate =
+            validWebBackup.replace(
+                "\"prints\": [$secondPrint]",
+                "\"prints\": [$secondPrint, $secondPrint]",
+            )
         assertEquals("The print history contains duplicate IDs.", invalidMessage(withDuplicate))
         val missingName = validWebBackup.replace("\"name\": \"PETG Black\",", "\"name\": \"\",")
         assertEquals(invalidBackupMessage, invalidMessage(missingName))
         assertTrue(invalidMessage(validWebBackup.replace("\"version\": 1", "\"version\": 2")).contains("version isn't supported"))
-        assertTrue(invalidMessage(validWebBackup.replace("\"app\": \"spoolbook\"", "\"app\": \"other\"")).contains("isn't a Spoolbook backup"))
+        assertTrue(
+            invalidMessage(validWebBackup.replace("\"app\": \"spoolbook\"", "\"app\": \"other\"")).contains("isn't a Spoolbook backup"),
+        )
         assertEquals(invalidBackupMessage, invalidMessage(validWebBackup.replace("\"initialWeightG\": 1000", "\"initialWeightG\": -2")))
         assertEquals(invalidBackupMessage, invalidMessage(validWebBackup.replace("\"quantity\": 2", "\"quantity\": 0")))
     }
@@ -167,25 +206,32 @@ class BackupCodecTest {
 
     @Test
     fun roundTripsAllFieldsIncludingCustomMaterialAdjustmentsAndArchivedSpool() {
-        val fullSpool = spool.copy(
-            material = FilamentMaterial.OTHER,
-            customMaterial = "Carbon fibre nylon",
-            color = "#FF8800",
-            brand = "Polymaker",
-            purchaseDate = LocalDate.of(2026, 1, 2),
-            purchasePrice = 199.95,
-            purchaseCurrency = "HKD",
-            notes = "Keep sealed",
-            archivedAt = Instant.parse("2026-07-21T00:00:00Z"),
-            updatedAt = Instant.parse("2026-07-21T00:00:00Z"),
-        )
+        val fullSpool =
+            spool.copy(
+                material = FilamentMaterial.OTHER,
+                customMaterial = "Carbon fibre nylon",
+                color = "#FF8800",
+                brand = "Polymaker",
+                purchaseDate = LocalDate.of(2026, 1, 2),
+                purchasePrice = 199.95,
+                purchaseCurrency = "HKD",
+                notes = "Keep sealed",
+                archivedAt = Instant.parse("2026-07-21T00:00:00Z"),
+                updatedAt = Instant.parse("2026-07-21T00:00:00Z"),
+            )
         val fullPrint = print.copy(notes = "Two per plate")
-        val adjustment = AdjustmentRecord(
-            id = "adjustment-1", spoolId = spool.id, kind = AdjustmentKind.REMOVE, amountG = 12.5,
-            reason = "Purge tower", adjustedAt = Instant.parse("2026-07-20T12:00:00Z"),
-            notes = "Failed retraction", createdAt = Instant.parse("2026-07-20T12:00:00Z"),
-            updatedAt = Instant.parse("2026-07-20T12:00:00Z"),
-        )
+        val adjustment =
+            AdjustmentRecord(
+                id = "adjustment-1",
+                spoolId = spool.id,
+                kind = AdjustmentKind.REMOVE,
+                amountG = 12.5,
+                reason = "Purge tower",
+                adjustedAt = Instant.parse("2026-07-20T12:00:00Z"),
+                notes = "Failed retraction",
+                createdAt = Instant.parse("2026-07-20T12:00:00Z"),
+                updatedAt = Instant.parse("2026-07-20T12:00:00Z"),
+            )
         val snapshot = InventorySnapshot(listOf(fullSpool), listOf(fullPrint), listOf(adjustment))
         val encoded = BackupCodec.encode(snapshot, exportedAt)
         val root = Json.parseToJsonElement(encoded) as JsonObject
@@ -208,30 +254,84 @@ class BackupCodecTest {
 
     @Test
     fun importFromWebWithAdjustmentsAndArchivedSpoolMatchesWebV1Contract() {
-        val source = buildJsonObject {
-            put("app", "spoolbook")
-            put("version", 1)
-            put("exportedAt", "2026-07-20T10:00:00.000Z")
-            put("spools", buildJsonArray {
-                add(buildJsonObject {
-                    put("id", "s1"); put("name", "Old PLA"); put("initialWeightG", 800)
-                    put("material", "PLA"); put("archivedAt", "2026-07-21T00:00:00.000Z")
-                    put("createdAt", "2026-07-20T10:00:00.000Z"); put("updatedAt", "2026-07-21T00:00:00.000Z")
-                })
-            })
-            put("prints", buildJsonArray { })
-            put("adjustments", buildJsonArray {
-                add(buildJsonObject {
-                    put("id", "a1"); put("spoolId", "s1"); put("kind", "add"); put("amountG", 25)
-                    put("reason", "Refill"); put("adjustedAt", "2026-07-20T12:00:00Z")
-                    put("createdAt", "2026-07-20T12:00:00Z"); put("updatedAt", "2026-07-20T12:00:00Z")
-                })
-            })
-        }.toString()
+        val source =
+            buildJsonObject {
+                put("app", "spoolbook")
+                put("version", 1)
+                put("exportedAt", "2026-07-20T10:00:00.000Z")
+                put(
+                    "spools",
+                    buildJsonArray {
+                        add(
+                            buildJsonObject {
+                                put("id", "s1")
+                                put("name", "Old PLA")
+                                put("initialWeightG", 800)
+                                put("material", "PLA")
+                                put("archivedAt", "2026-07-21T00:00:00.000Z")
+                                put("createdAt", "2026-07-20T10:00:00.000Z")
+                                put("updatedAt", "2026-07-21T00:00:00.000Z")
+                            },
+                        )
+                    },
+                )
+                put("prints", buildJsonArray { })
+                put(
+                    "adjustments",
+                    buildJsonArray {
+                        add(
+                            buildJsonObject {
+                                put("id", "a1")
+                                put("spoolId", "s1")
+                                put("kind", "add")
+                                put("amountG", 25)
+                                put("reason", "Refill")
+                                put("adjustedAt", "2026-07-20T12:00:00Z")
+                                put("createdAt", "2026-07-20T12:00:00Z")
+                                put("updatedAt", "2026-07-20T12:00:00Z")
+                            },
+                        )
+                    },
+                )
+            }.toString()
         val parsed = validResult(source)
-        assertEquals(AdjustmentKind.ADD, parsed.snapshot.adjustments.single().kind)
-        assertEquals(25.0, parsed.snapshot.adjustments.single().amountG, 0.0)
+        assertEquals(
+            AdjustmentKind.ADD,
+            parsed.snapshot.adjustments
+                .single()
+                .kind,
+        )
+        assertEquals(
+            25.0,
+            parsed.snapshot.adjustments
+                .single()
+                .amountG,
+            0.0,
+        )
         assertEquals(1, parsed.preview().archivedSpoolCount)
         assertEquals("This backup is too large to import.", invalidMessage(" ".repeat(MAX_BACKUP_CHARACTERS + 1)))
+    }
+
+    @Test
+    fun rejectsZeroQuantityAdjustmentsAndUnsupportedBounds() {
+        val zeroAdjustment =
+            validWebBackup.replace(
+                "\"adjustments\": []",
+                "\"adjustments\": [{\"id\":\"a1\",\"spoolId\":\"spool-1\",\"kind\":\"remove\",\"amountG\":0,\"reason\":\"Purge\",\"adjustedAt\":\"2026-07-20T11:00:00.000Z\",\"createdAt\":\"2026-07-20T11:00:00.000Z\",\"updatedAt\":\"2026-07-20T11:00:00.000Z\"}]",
+            )
+        assertEquals(invalidBackupMessage, invalidMessage(zeroAdjustment))
+        assertEquals(
+            invalidBackupMessage,
+            invalidMessage(validWebBackup.replace("\"initialWeightG\": 1000", "\"initialWeightG\": 1000000001")),
+        )
+        assertEquals(invalidBackupMessage, invalidMessage(validWebBackup.replace("\"quantity\": 2", "\"quantity\": 1000001")))
+        assertTrue(
+            runCatching {
+                BackupCodec.encode(
+                    InventorySnapshot(listOf(spool.copy(initialWeightG = Double.POSITIVE_INFINITY)), emptyList(), emptyList()),
+                    exportedAt,
+                )
+            }.exceptionOrNull() is IllegalArgumentException,
+        )
     }
 }

@@ -13,132 +13,92 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.spoolbook.app.data.InventorySnapshot
 import com.spoolbook.app.domain.Spool
-import com.spoolbook.app.domain.SpoolLedger
-import com.spoolbook.app.domain.buildLedger
+import com.spoolbook.app.domain.StockStatus
 import com.spoolbook.app.domain.effectiveMaterial
 import com.spoolbook.app.domain.formatGramsCompact
-import com.spoolbook.app.domain.formatMoney
+import com.spoolbook.app.domain.formatStockPercent
 import com.spoolbook.app.domain.progressPercent
+import com.spoolbook.app.domain.stockPercent
 import com.spoolbook.app.domain.stockStatus
-import com.spoolbook.app.domain.StockStatus
 
-fun InventorySnapshot.ledgersBySpool(): Map<String, SpoolLedger> =
-    spools.associate { spool ->
-        spool.id to buildLedger(
-            spool = spool,
-            prints = prints.filter { it.spoolId == spool.id },
-            adjustments = adjustments.filter { it.spoolId == spool.id },
-        )
-    }
-
-fun InventorySnapshot.spoolsById(): Map<String, Spool> = spools.associateBy { it.id }
-
-fun Spool.subtitle(): String = listOfNotNull(
-    brand?.takeIf { it.isNotBlank() },
-    effectiveMaterial(this),
-    colorNameForDisplay(),
-).joinToString(" · ")
-
-private fun Spool.colorNameForDisplay(): String? =
-    color?.takeIf { it.isNotBlank() }?.let { if (it.startsWith("#")) it.uppercase() else it }
+fun Spool.subtitle(): String =
+    listOfNotNull(
+        brand?.takeIf { it.isNotBlank() },
+        effectiveMaterial(this),
+    ).joinToString(" · ")
 
 @Composable
 fun SpoolCard(
     spool: Spool,
     remainingG: Double,
-    totalPrintedG: Double,
-    estimatedCost: Double?,
-    printCount: Int,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val status = spool.stockStatus(remainingG)
     val fraction = (progressPercent(spool.initialWeightG, remainingG) / 100.0).toFloat()
+    val colors = MaterialTheme.colorScheme
     SurfaceCard(modifier = modifier, onClick = onClick) {
-        Column(modifier = Modifier.padding(15.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SpoolColorSwatch(color = spool.color, size = 68.dp, corner = 20.dp)
-                Spacer(Modifier.width(14.dp))
+                SpoolColorSwatch(color = spool.color, size = 32.dp)
+                Spacer(Modifier.width(11.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(
-                            spool.name,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 23.sp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        StatusChip(status)
-                    }
-                    Spacer(Modifier.height(3.dp))
                     Text(
-                        spool.subtitle(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        spool.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        maxLines = 2,
                     )
+                    if (spool.subtitle().isNotBlank()) {
+                        Text(
+                            spool.subtitle(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(11.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                Text(
-                    formatGramsCompact(remainingG),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (remainingG < 0.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    "remaining of ${formatGramsCompact(spool.initialWeightG)}",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${progressPercent(spool.initialWeightG, remainingG).toInt().coerceIn(0, 100)}%",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            WeightProgress(
-                fraction = fraction,
-                color = when (status) {
-                    StockStatus.BELOW_ZERO -> MaterialTheme.colorScheme.error
-                    StockStatus.RUNNING_LOW -> MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.primary
-                },
-            )
-            Spacer(Modifier.height(11.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Used ${formatGramsCompact(totalPrintedG)} · $printCount ${if (printCount == 1) "print" else "prints"}",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    estimatedCost?.let { "Est. ${formatMoney(it, spool.purchaseCurrency)}" } ?: "Cost not tracked",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            formatGramsCompact(remainingG),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (remainingG < 0.0) colors.error else colors.onSurface,
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            formatStockPercent(stockPercent(spool.initialWeightG, remainingG)),
+                            modifier = Modifier.padding(bottom = 2.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    WeightProgress(
+                        fraction = fraction,
+                        modifier = Modifier.fillMaxWidth(0.82f),
+                        color =
+                            when (status) {
+                                StockStatus.BELOW_ZERO -> colors.error
+                                StockStatus.RUNNING_LOW -> colors.tertiary
+                                StockStatus.ARCHIVED -> colors.outline
+                                else -> colors.primary
+                            },
+                        height = 4.dp,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                StatusChip(status)
             }
         }
     }

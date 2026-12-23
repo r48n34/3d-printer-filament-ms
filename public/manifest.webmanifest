@@ -4,8 +4,8 @@
     "description": "Track filament spools, print usage, and remaining weight on your device.",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#f1f3ec",
-    "theme_color": "#17231c",
+    "background_color": "#f5f6f8",
+    "theme_color": "#f5f6f8",
     "icons": [
         {
             "src": "/spoolbook-icon.svg",

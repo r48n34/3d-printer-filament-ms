@@ -1,63 +1,117 @@
 package com.spoolbook.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.spoolbook.app.R
 import com.spoolbook.app.domain.StockStatus
 import com.spoolbook.app.domain.parseHexColor
 import com.spoolbook.app.domain.stockStatusLabel
-import com.spoolbook.app.ui.theme.BrandClay
-import com.spoolbook.app.ui.theme.BrandDanger
-import com.spoolbook.app.ui.theme.BrandInk
-import com.spoolbook.app.ui.theme.BrandLime
-import com.spoolbook.app.ui.theme.BrandMuted
+
+@Composable
+fun BrandTopBar(
+    modifier: Modifier = Modifier,
+    onOpenSettings: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(56.dp)
+                .padding(start = 16.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.Inventory2,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text = "Spoolbook",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.5).sp,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        if (onOpenSettings != null) {
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.open_settings))
+            }
+        }
+    }
+}
 
 @Composable
 fun ScreenTopBar(
@@ -66,20 +120,24 @@ fun ScreenTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .height(60.dp)
-            .padding(horizontal = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(56.dp)
+                .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
             }
         } else {
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
         }
         Text(
             text = title,
@@ -95,11 +153,15 @@ fun ScreenTopBar(
 }
 
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+fun SectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onBackground,
+) {
     Text(
         text = text,
         modifier = modifier,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleMedium,
         color = color,
         letterSpacing = 0.sp,
     )
@@ -109,26 +171,18 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Mat
 fun SpoolColorSwatch(
     color: String?,
     modifier: Modifier = Modifier,
-    size: Dp = 48.dp,
-    corner: Dp = 15.dp,
+    size: Dp = 32.dp,
+    corner: Dp = 16.dp,
 ) {
-    val parsed = parseHexColor(color)?.let { Color(it) } ?: MaterialTheme.colorScheme.secondaryContainer
+    val parsed = parseHexColor(color)?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceVariant
     Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(corner))
-            .background(parsed)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f), RoundedCornerShape(corner)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(size * 0.36f)
+        modifier =
+            modifier
+                .size(size)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.32f))
-                .border(1.5.dp, Color.White.copy(alpha = 0.50f), CircleShape),
-        )
-    }
+                .background(parsed)
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.48f), CircleShape),
+    )
 }
 
 @Composable
@@ -137,56 +191,55 @@ fun WeightProgress(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.outlineVariant,
-    height: Dp = 7.dp,
+    height: Dp = 5.dp,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(CircleShape)
-            .background(trackColor),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(CircleShape)
+                .background(trackColor),
     ) {
         if (fraction > 0f) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                    .height(height)
-                    .clip(CircleShape)
-                    .background(color),
+                modifier =
+                    Modifier
+                        .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                        .height(height)
+                        .clip(CircleShape)
+                        .background(color),
             )
         }
     }
 }
 
 @Composable
-fun StatusChip(status: StockStatus, modifier: Modifier = Modifier, onDark: Boolean = false) {
+fun StatusChip(
+    status: StockStatus,
+    modifier: Modifier = Modifier,
+    onDark: Boolean = false,
+) {
     val colors = MaterialTheme.colorScheme
-    val content = if (onDark) {
+    val content =
         when (status) {
-            StockStatus.IN_STOCK -> BrandLime
-            StockStatus.RUNNING_LOW -> Color(0xFFFFD39B)
-            StockStatus.BELOW_ZERO -> Color(0xFFFFB4A8)
-            StockStatus.ARCHIVED -> Color(0xFFA8B8A9)
+            StockStatus.IN_STOCK -> if (onDark) Color(0xFFA6E3C8) else colors.secondary
+            StockStatus.RUNNING_LOW -> if (onDark) Color(0xFFFFD39B) else colors.tertiary
+            StockStatus.BELOW_ZERO -> if (onDark) Color(0xFFFFB4A8) else colors.error
+            StockStatus.ARCHIVED -> colors.onSurfaceVariant
         }
-    } else {
-        when (status) {
-            StockStatus.IN_STOCK -> colors.secondary
-            StockStatus.RUNNING_LOW -> BrandClay
-            StockStatus.BELOW_ZERO -> BrandDanger
-            StockStatus.ARCHIVED -> BrandMuted
-        }
-    }
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = "●",
-            color = content,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 8.sp,
+        Box(
+            modifier =
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(content),
         )
-        Spacer(Modifier.width(5.dp))
         Text(
             text = stockStatusLabel(status),
             style = MaterialTheme.typography.labelMedium,
@@ -206,18 +259,48 @@ fun PrimaryActionButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.height(52.dp),
+        modifier = modifier.height(48.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(6.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+        shape = RoundedCornerShape(8.dp),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(7.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun SecondaryActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(48.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge)
     }
@@ -233,33 +316,39 @@ fun EmptyState(
     onAction: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 30.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .size(68.dp)
-                .clip(RoundedCornerShape(23.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(31.dp))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
         }
-        Spacer(Modifier.height(18.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(Modifier.height(5.dp))
         Text(
             message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(0.9f),
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(18.dp))
-            PrimaryActionButton(text = actionLabel, onClick = onAction)
+            Spacer(Modifier.height(16.dp))
+            SecondaryActionButton(text = actionLabel, onClick = onAction)
         }
     }
 }
@@ -267,78 +356,109 @@ fun EmptyState(
 @Composable
 fun LoadingScreen() {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp)
     }
 }
 
-enum class AppTab { INVENTORY, HISTORY }
+enum class AppTab { INVENTORY, HISTORY, DATA }
 
 @Composable
-fun SpoolbookBottomBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
-    Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0),
+fun SpoolbookBottomBar(
+    selected: AppTab,
+    onSelect: (AppTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassSurface(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 36.dp, end = 36.dp, bottom = 8.dp)
+                .height(52.dp),
+        shape = RoundedCornerShape(22.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            NavigationBarItem(
+            BottomItem(
+                label = stringResource(R.string.tab_inventory),
+                icon = Icons.Outlined.Inventory2,
                 selected = selected == AppTab.INVENTORY,
                 onClick = { onSelect(AppTab.INVENTORY) },
-                icon = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Outlined.Inventory2, contentDescription = null)
-                        if (selected == AppTab.INVENTORY) {
-                            Box(
-                                Modifier
-                                    .padding(top = 2.dp)
-                                    .width(22.dp)
-                                    .height(2.dp)
-                                    .background(MaterialTheme.colorScheme.onSurface),
-                            )
-                        }
-                    }
-                },
-                label = { Text("Inventory", fontWeight = if (selected == AppTab.INVENTORY) FontWeight.Bold else FontWeight.Medium) },
-                colors = navColors(),
+                modifier = Modifier.weight(1f),
             )
-            NavigationBarItem(
+            BottomItem(
+                label = stringResource(R.string.tab_history),
+                icon = Icons.Outlined.History,
                 selected = selected == AppTab.HISTORY,
                 onClick = { onSelect(AppTab.HISTORY) },
-                icon = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Outlined.History, contentDescription = null)
-                        if (selected == AppTab.HISTORY) {
-                            Box(
-                                Modifier
-                                    .padding(top = 2.dp)
-                                    .width(22.dp)
-                                    .height(2.dp)
-                                    .background(MaterialTheme.colorScheme.onSurface),
-                            )
-                        }
-                    }
-                },
-                label = { Text("History", fontWeight = if (selected == AppTab.HISTORY) FontWeight.Bold else FontWeight.Medium) },
-                colors = navColors(),
+                modifier = Modifier.weight(1f),
+            )
+            BottomItem(
+                label = stringResource(R.string.tab_data),
+                icon = Icons.Outlined.SettingsBackupRestore,
+                selected = selected == AppTab.DATA,
+                onClick = { onSelect(AppTab.DATA) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
 @Composable
-private fun navColors() = NavigationBarItemDefaults.colors(
-    selectedIconColor = MaterialTheme.colorScheme.onSurface,
-    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-    indicatorColor = Color.Transparent,
-    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-)
+private fun RowScope.BottomItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(18.dp)
+    val contentColor = if (selected) colors.primary else colors.onSurfaceVariant
+    Column(
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .selectable(
+                    selected = selected,
+                    onClick = onClick,
+                    role = Role.Tab,
+                ).padding(vertical = 4.dp)
+                .clip(shape)
+                .then(
+                    if (selected) {
+                        Modifier
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        colors.primaryContainer.copy(alpha = 0.94f),
+                                        colors.primaryContainer.copy(alpha = 0.6f),
+                                    ),
+                                ),
+                            ).border(1.dp, Color.White.copy(alpha = 0.55f), shape)
+                    } else {
+                        Modifier
+                    },
+                ),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(1.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 12.sp),
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = contentColor,
+        )
+    }
+}
 
 @Composable
 fun FilterChipButton(
@@ -348,19 +468,28 @@ fun FilterChipButton(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) colors.primary else colors.surface,
-        contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier =
+            modifier
+                .heightIn(min = 48.dp)
+                .clip(shape)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-        )
+        Surface(
+            shape = shape,
+            color = if (selected) colors.primaryContainer else colors.surface,
+            contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            border = BorderStroke(1.dp, if (selected) colors.primary.copy(alpha = 0.38f) else colors.outlineVariant),
+        ) {
+            Text(
+                text = label,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -370,14 +499,15 @@ fun SurfaceCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    val base = modifier
-        .fillMaxWidth()
-        .clip(shape)
-        .background(MaterialTheme.colorScheme.surface)
-        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    val shape = RoundedCornerShape(12.dp)
+    val base =
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
     Surface(
-        modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
+        modifier = if (onClick != null) base.clickable(role = Role.Button, onClick = onClick) else base,
         shape = shape,
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -394,21 +524,25 @@ fun MessageBanner(
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (isError) colors.errorContainer else colors.secondaryContainer,
         contentColor = if (isError) colors.onErrorContainer else colors.onSecondaryContainer,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Icon(
                 if (isError) Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
                 contentDescription = null,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
-            Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }

@@ -1,19 +1,23 @@
 package com.spoolbook.app
 
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.Window
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -21,12 +25,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.spoolbook.app.settings.AppLanguage
+import com.spoolbook.app.settings.AppTheme
 import com.spoolbook.app.ui.InventoryViewModel
+import com.spoolbook.app.ui.components.AmbientCanvas
 import com.spoolbook.app.ui.screens.AdjustmentFormScreen
 import com.spoolbook.app.ui.screens.BackupScreen
 import com.spoolbook.app.ui.screens.HistoryScreen
 import com.spoolbook.app.ui.screens.HomeScreen
 import com.spoolbook.app.ui.screens.PrintFormScreen
+import com.spoolbook.app.ui.screens.SettingsScreen
 import com.spoolbook.app.ui.screens.SpoolDetailScreen
 import com.spoolbook.app.ui.screens.SpoolFormScreen
 import com.spoolbook.app.ui.theme.SpoolbookTheme
@@ -34,22 +42,37 @@ import com.spoolbook.app.widget.WidgetIntents
 import com.spoolbook.app.widget.WidgetRequest
 import com.spoolbook.app.widget.parseWidgetRequest
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private var pendingWidgetRequest by mutableStateOf<WidgetRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = applicationContext as SpoolbookApp
+        applyWindowAppearance(
+            window,
+            app.container.themePreferences.theme.value.resolve(
+                resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES,
+            ),
+        )
         if (savedInstanceState == null) captureWidgetRequest(intent)
         setContent {
-            val app = applicationContext as SpoolbookApp
+            val systemDark = isSystemInDarkTheme()
+            val themeMode by app.container.themePreferences.theme
+                .collectAsState()
+            val languageMode by app.container.languagePreferences.language
+                .collectAsState()
+            val darkTheme = themeMode.resolve(systemDark)
+            SideEffect { applyWindowAppearance(window, darkTheme) }
             val inventoryViewModel: InventoryViewModel = viewModel(factory = app.container.viewModelFactory)
-            SpoolbookTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
+            SpoolbookTheme(darkTheme = darkTheme) {
+                AmbientCanvas(modifier = Modifier.fillMaxSize()) {
                     SpoolbookRoot(
                         viewModel = inventoryViewModel,
+                        themeMode = themeMode,
+                        onThemeSelected = app.container.themePreferences::setTheme,
+                        languageMode = languageMode,
+                        onLanguageSelected = app.container::setLanguage,
                         widgetRequest = pendingWidgetRequest,
                         onWidgetRequestHandled = { pendingWidgetRequest = null },
                     )
@@ -65,10 +88,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun captureWidgetRequest(intent: Intent?) {
-        val request = parseWidgetRequest(
-            action = intent?.getStringExtra(EXTRA_WIDGET_ACTION),
-            spoolId = intent?.getStringExtra(EXTRA_WIDGET_SPOOL_ID),
-        ) ?: return
+        val request =
+            parseWidgetRequest(
+                action = intent?.getStringExtra(EXTRA_WIDGET_ACTION),
+                spoolId = intent?.getStringExtra(EXTRA_WIDGET_SPOOL_ID),
+            ) ?: return
         pendingWidgetRequest = request
         // One tap is one navigation, even if the activity is recreated.
         intent?.removeExtra(EXTRA_WIDGET_ACTION)
@@ -83,10 +107,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun applyWindowAppearance(
+    window: Window,
+    darkTheme: Boolean,
+) {
+    window.setBackgroundDrawable(ColorDrawable(if (darkTheme) 0xFF0E131B.toInt() else 0xFFF5F6F8.toInt()))
+    WindowCompat.getInsetsController(window, window.decorView).run {
+        isAppearanceLightStatusBars = !darkTheme
+        isAppearanceLightNavigationBars = !darkTheme
+    }
+}
+
 private object Routes {
     const val HOME = "home"
     const val HISTORY = "history"
     const val BACKUP = "backup"
+    const val SETTINGS = "settings"
     const val SPOOL_ADD = "spools/add"
     const val SPOOL_VIEW = "spools/view/{spoolId}"
     const val SPOOL_EDIT = "spools/edit/{spoolId}"
@@ -96,16 +132,25 @@ private object Routes {
     const val ADJUSTMENT_EDIT = "adjustments/edit/{adjustmentId}"
 
     fun spoolView(id: String) = "spools/view/${Uri.encode(id)}"
+
     fun spoolEdit(id: String) = "spools/edit/${Uri.encode(id)}"
+
     fun printAdd(spoolId: String?) = "prints/add" + spoolId?.let { "?spoolId=${Uri.encode(it)}" }.orEmpty()
+
     fun printEdit(id: String) = "prints/edit/${Uri.encode(id)}"
+
     fun adjustmentAdd(spoolId: String?) = "adjustments/add" + spoolId?.let { "?spoolId=${Uri.encode(it)}" }.orEmpty()
+
     fun adjustmentEdit(id: String) = "adjustments/edit/${Uri.encode(id)}"
 }
 
 @Composable
 private fun SpoolbookRoot(
     viewModel: InventoryViewModel,
+    themeMode: AppTheme,
+    onThemeSelected: (AppTheme) -> Unit,
+    languageMode: AppLanguage,
+    onLanguageSelected: (AppLanguage) -> Unit,
     widgetRequest: WidgetRequest?,
     onWidgetRequestHandled: () -> Unit,
 ) {
@@ -113,15 +158,19 @@ private fun SpoolbookRoot(
     LaunchedEffect(widgetRequest) {
         when (widgetRequest) {
             null -> return@LaunchedEffect
-            WidgetRequest.LogPrintAny -> navController.navigate(Routes.printAdd(null)) {
-                launchSingleTop = true
-            }
-            is WidgetRequest.LogPrint -> navController.navigate(Routes.printAdd(widgetRequest.spoolId)) {
-                launchSingleTop = true
-            }
-            is WidgetRequest.OpenSpool -> navController.navigate(Routes.spoolView(widgetRequest.spoolId)) {
-                launchSingleTop = true
-            }
+            WidgetRequest.OpenInventory -> navController.goHome()
+            WidgetRequest.LogPrintAny ->
+                navController.navigate(Routes.printAdd(null)) {
+                    launchSingleTop = true
+                }
+            is WidgetRequest.LogPrint ->
+                navController.navigate(Routes.printAdd(widgetRequest.spoolId)) {
+                    launchSingleTop = true
+                }
+            is WidgetRequest.OpenSpool ->
+                navController.navigate(Routes.spoolView(widgetRequest.spoolId)) {
+                    launchSingleTop = true
+                }
         }
         onWidgetRequestHandled()
     }
@@ -135,21 +184,36 @@ private fun SpoolbookRoot(
                 viewModel = viewModel,
                 onOpenSpool = { id -> navController.navigate(Routes.spoolView(id)) },
                 onAddSpool = { navController.navigate(Routes.SPOOL_ADD) },
+                onLogPrint = { navController.navigate(Routes.printAdd(null)) },
                 onOpenHistory = { navController.navigate(Routes.HISTORY) { launchSingleTop = true } },
-                onOpenBackup = { navController.navigate(Routes.BACKUP) },
+                onOpenData = { navController.navigate(Routes.BACKUP) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
         composable(Routes.HISTORY) {
             HistoryScreen(
                 viewModel = viewModel,
                 onOpenInventory = { navController.goHome() },
+                onOpenData = { navController.navigate(Routes.BACKUP) },
                 onEditPrint = { id -> navController.navigate(Routes.printEdit(id)) },
                 onEditAdjustment = { id -> navController.navigate(Routes.adjustmentEdit(id)) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
         composable(Routes.BACKUP) {
             BackupScreen(
                 viewModel = viewModel,
+                onOpenInventory = { navController.goHome() },
+                onOpenHistory = { navController.navigate(Routes.HISTORY) { launchSingleTop = true } },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+            )
+        }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                themeMode = themeMode,
+                onThemeSelected = onThemeSelected,
+                languageMode = languageMode,
+                onLanguageSelected = onLanguageSelected,
                 onBack = { navController.popBackStack() },
             )
         }
@@ -192,13 +256,14 @@ private fun SpoolbookRoot(
         }
         composable(
             route = Routes.PRINT_ADD,
-            arguments = listOf(
-                navArgument("spoolId") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-            ),
+            arguments =
+                listOf(
+                    navArgument("spoolId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
         ) { entry ->
             PrintFormScreen(
                 viewModel = viewModel,
@@ -222,13 +287,14 @@ private fun SpoolbookRoot(
         }
         composable(
             route = Routes.ADJUSTMENT_ADD,
-            arguments = listOf(
-                navArgument("spoolId") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-            ),
+            arguments =
+                listOf(
+                    navArgument("spoolId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
         ) { entry ->
             AdjustmentFormScreen(
                 viewModel = viewModel,

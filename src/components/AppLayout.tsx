@@ -1,9 +1,9 @@
 import {
     IconDatabase,
     IconDisc,
-    IconGauge,
     IconHistory,
-    IconShieldLock,
+    IconLayoutDashboard,
+    IconLock,
 } from "@tabler/icons-react";
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -11,9 +11,10 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { BrandMark } from "./BrandMark";
 
 const LINKS = [
-    { to: "/", label: "Overview", icon: IconGauge },
+    { to: "/", label: "Overview", icon: IconLayoutDashboard },
     { to: "/filaments", label: "Filaments", icon: IconDisc },
     { to: "/history", label: "History", icon: IconHistory },
+    { to: "/data", label: "Data", icon: IconDatabase },
 ];
 
 export function AppLayout() {
@@ -30,17 +31,12 @@ export function AppLayout() {
     return (
         <div className="app-frame">
             <aside className="sidebar">
-                <div className="sidebar-orbit" aria-hidden="true" />
                 <NavLink to="/" className="brand" aria-label="Spoolbook home">
                     <BrandMark />
-                    <span className="brand-copy">
-                        <span className="brand-name">Spoolbook</span>
-                        <span className="brand-sub">Filament ledger</span>
-                    </span>
+                    <span className="brand-name">Spoolbook</span>
                 </NavLink>
 
                 <nav className="sidebar-nav" aria-label="Primary navigation">
-                    <p className="nav-label">Workspace</p>
                     <div className="nav-list">
                         {LINKS.map(({ to, label, icon: Icon }) => {
                             const active = isActive(to);
@@ -53,55 +49,19 @@ export function AppLayout() {
                                     aria-current={active ? "page" : undefined}
                                 >
                                     <Icon
-                                        size={20}
-                                        stroke={active ? 2.2 : 1.7}
+                                        size={19}
+                                        stroke={active ? 2.1 : 1.8}
                                     />
                                     <span>{label}</span>
-                                    {active ? (
-                                        <span
-                                            className="nav-active-dot"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                 </NavLink>
                             );
                         })}
                     </div>
                 </nav>
 
-                <div className="sidebar-bottom">
-                    <NavLink
-                        to="/data"
-                        className={`side-link${isActive("/data") ? " is-active" : ""}`}
-                        aria-current={isActive("/data") ? "page" : undefined}
-                    >
-                        <IconDatabase
-                            size={20}
-                            stroke={isActive("/data") ? 2.2 : 1.7}
-                        />
-                        <span>Data &amp; backup</span>
-                        {isActive("/data") ? (
-                            <span
-                                className="nav-active-dot"
-                                aria-hidden="true"
-                            />
-                        ) : null}
-                    </NavLink>
-                    <div className="local-card">
-                        <span className="local-card-icon" aria-hidden="true">
-                            <IconShieldLock size={18} />
-                        </span>
-                        <span className="local-card-copy">
-                            <strong>Stored on this device</strong>
-                            <p>
-                                Private by default. Nothing is uploaded or synced.
-                            </p>
-                            <span className="local-card-status">
-                                <span aria-hidden="true" />
-                                Local only
-                            </span>
-                        </span>
-                    </div>
+                <div className="sidebar-note">
+                    <IconLock size={15} aria-hidden="true" />
+                    <span>Saved on this device</span>
                 </div>
             </aside>
 
@@ -114,10 +74,6 @@ export function AppLayout() {
                     <BrandMark size="small" />
                     <span>Spoolbook</span>
                 </NavLink>
-                <span className="mobile-local">
-                    <span aria-hidden="true" />
-                    On this device
-                </span>
             </header>
 
             <main className="main-shell">
@@ -138,23 +94,11 @@ export function AppLayout() {
                             data-active={active || undefined}
                             aria-current={active ? "page" : undefined}
                         >
-                            <Icon size={21} stroke={active ? 2.3 : 1.8} />
+                            <Icon size={20} stroke={active ? 2.2 : 1.8} />
                             <span>{label}</span>
                         </NavLink>
                     );
                 })}
-                <NavLink
-                    to="/data"
-                    className="mobile-tab"
-                    data-active={isActive("/data") || undefined}
-                    aria-current={isActive("/data") ? "page" : undefined}
-                >
-                    <IconDatabase
-                        size={21}
-                        stroke={isActive("/data") ? 2.3 : 1.8}
-                    />
-                    <span>Data</span>
-                </NavLink>
             </nav>
         </div>
     );

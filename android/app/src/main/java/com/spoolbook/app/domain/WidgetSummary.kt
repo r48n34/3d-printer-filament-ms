@@ -20,34 +20,38 @@ data class WidgetSummary(
     val spools: List<WidgetSpool> = emptyList(),
 )
 
-fun buildWidgetSummary(spools: List<Spool>, ledgers: Map<String, SpoolLedger>): WidgetSummary {
+fun buildWidgetSummary(
+    spools: List<Spool>,
+    ledgers: Map<String, SpoolLedger>,
+): WidgetSummary {
     val summary = summarizeInventory(spools, ledgers)
-    val rows = spools
-        .filter { it.archivedAt == null }
-        .map { spool ->
-            val balance = ledgers[spool.id]?.balanceG ?: spool.initialWeightG
-            val status = spool.stockStatus(balance)
-            WidgetSpool(
-                id = spool.id,
-                name = spool.name.ifBlank { spool.material?.label ?: "Untitled spool" },
-                remainingG = balance,
-                percent = progressPercent(spool.initialWeightG, balance),
-                lowStock = status == StockStatus.RUNNING_LOW || status == StockStatus.BELOW_ZERO,
-                colorHex = spool.color,
-            )
-        }
-        .sortedWith(compareByDescending<WidgetSpool> { it.lowStock }.thenBy { it.remainingG })
+    val rows =
+        spools
+            .filter { it.archivedAt == null }
+            .map { spool ->
+                val balance = ledgers[spool.id]?.balanceG ?: spool.initialWeightG
+                val status = spool.stockStatus(balance)
+                WidgetSpool(
+                    id = spool.id,
+                    name = spool.name.ifBlank { spool.material?.label ?: "Untitled spool" },
+                    remainingG = balance,
+                    percent = stockPercent(spool.initialWeightG, balance),
+                    lowStock = status == StockStatus.RUNNING_LOW || status == StockStatus.BELOW_ZERO,
+                    colorHex = spool.color,
+                )
+            }.sortedWith(compareByDescending<WidgetSpool> { it.lowStock }.thenBy { it.remainingG })
     val lowStock = rows.count { it.lowStock }
     return WidgetSummary(
         remainingG = summary.totalRemainingG,
         activeCount = summary.activeCount,
         lowStockCount = lowStock,
         stockPercent = summary.stockPercent,
-        lowStockLabel = when {
-            lowStock == 0 -> "Stock healthy"
-            lowStock == 1 -> "1 low stock"
-            else -> "$lowStock low stock"
-        },
+        lowStockLabel =
+            when {
+                lowStock == 0 -> "Stock healthy"
+                lowStock == 1 -> "1 low stock"
+                else -> "$lowStock low stock"
+            },
         spools = rows,
     )
 }

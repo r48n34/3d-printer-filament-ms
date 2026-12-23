@@ -24,12 +24,19 @@ data class InventorySummary(
     val stockPercent: Double,
 )
 
-fun summarizeInventory(spools: List<Spool>, ledgers: Map<String, SpoolLedger>): InventorySummary {
+fun summarizeInventory(
+    spools: List<Spool>,
+    ledgers: Map<String, SpoolLedger>,
+): InventorySummary {
     val active = spools.filter { it.archivedAt == null }
     val remaining = active.sumOf { ledgers[it.id]?.balanceG ?: it.initialWeightG }
     val initial = active.sumOf { it.initialWeightG }
-    val percent = if (active.isEmpty() || initial <= 0.0) 0.0
-    else max(0.0, min(100.0, remaining / initial * 100.0))
+    val percent =
+        if (active.isEmpty() || initial <= 0.0) {
+            0.0
+        } else {
+            max(0.0, min(100.0, remaining / initial * 100.0))
+        }
     return InventorySummary(
         activeCount = active.size,
         archivedCount = spools.size - active.size,
@@ -39,45 +46,45 @@ fun summarizeInventory(spools: List<Spool>, ledgers: Map<String, SpoolLedger>): 
     )
 }
 
-fun Spool.stockStatus(balanceG: Double): StockStatus = when {
-    archivedAt != null -> StockStatus.ARCHIVED
-    balanceG < 0.0 -> StockStatus.BELOW_ZERO
-    progressPercent(initialWeightG, balanceG) < 20.0 -> StockStatus.RUNNING_LOW
-    else -> StockStatus.IN_STOCK
-}
+fun Spool.stockStatus(balanceG: Double): StockStatus =
+    when {
+        archivedAt != null -> StockStatus.ARCHIVED
+        balanceG < 0.0 -> StockStatus.BELOW_ZERO
+        progressPercent(initialWeightG, balanceG) < 20.0 -> StockStatus.RUNNING_LOW
+        else -> StockStatus.IN_STOCK
+    }
 
-fun stockStatusLabel(status: StockStatus): String = when (status) {
-    StockStatus.ARCHIVED -> "Archived spool"
-    StockStatus.BELOW_ZERO -> "Below zero"
-    StockStatus.RUNNING_LOW -> "Running low"
-    StockStatus.IN_STOCK -> "In stock"
-}
+fun stockStatusLabel(status: StockStatus): String =
+    when (status) {
+        StockStatus.ARCHIVED -> "Archived spool"
+        StockStatus.BELOW_ZERO -> "Below zero"
+        StockStatus.RUNNING_LOW -> "Running low"
+        StockStatus.IN_STOCK -> "In stock"
+    }
 
 fun filterSpools(
     spools: List<Spool>,
     filter: FilamentFilter,
 ): List<Spool> {
     val query = filter.search.trim()
-    return spools.asSequence()
+    return spools
+        .asSequence()
         .filter { spool ->
             when (filter.status) {
                 SpoolStatusFilter.ACTIVE -> spool.archivedAt == null
                 SpoolStatusFilter.ARCHIVED -> spool.archivedAt != null
                 SpoolStatusFilter.ALL -> true
             }
-        }
-        .filter { filter.material == null || it.material == filter.material }
+        }.filter { filter.material == null || it.material == filter.material }
         .filter { spool ->
             query.isEmpty() ||
                 spool.name.contains(query, ignoreCase = true) ||
                 spool.brand.orEmpty().contains(query, ignoreCase = true) ||
                 effectiveMaterial(spool).contains(query, ignoreCase = true)
-        }
-        .sortedWith(
+        }.sortedWith(
             compareByDescending<Spool> { it.createdAt }
                 .thenByDescending { it.id },
-        )
-        .toList()
+        ).toList()
 }
 
 data class HistoryFilter(
@@ -94,18 +101,26 @@ fun filterHistory(
     zone: ZoneId = ZoneId.systemDefault(),
 ): List<ActivityItem> {
     val query = filter.search.trim()
+    require(filter.fromDate == null || filter.toDate == null || !filter.fromDate.isAfter(filter.toDate)) {
+        "The start date cannot be after the end date."
+    }
     val from = filter.fromDate?.atStartOfDay(zone)?.toInstant()
-    val toExclusive = filter.toDate?.plusDays(1)?.atStartOfDay(zone)?.toInstant()
-    return activities.asSequence()
+    val toExclusive =
+        filter.toDate
+            ?.plusDays(1)
+            ?.atStartOfDay(zone)
+            ?.toInstant()
+    return activities
+        .asSequence()
         .filter { filter.type == null || it.type == filter.type }
         .filter { filter.spoolId == null || it.spoolId == filter.spoolId }
         .filter { entry ->
-            query.isEmpty() || when (entry.type) {
-                EntryType.PRINT -> entry.projectName.orEmpty().contains(query, ignoreCase = true)
-                EntryType.ADJUSTMENT -> entry.reason.orEmpty().contains(query, ignoreCase = true)
-            }
-        }
-        .filter { from == null || !it.occurredAt.isBefore(from) }
+            query.isEmpty() ||
+                when (entry.type) {
+                    EntryType.PRINT -> entry.projectName.orEmpty().contains(query, ignoreCase = true)
+                    EntryType.ADJUSTMENT -> entry.reason.orEmpty().contains(query, ignoreCase = true)
+                }
+        }.filter { from == null || !it.occurredAt.isBefore(from) }
         .filter { toExclusive == null || it.occurredAt.isBefore(toExclusive) }
         .sortedWith(activityNewestFirst)
         .toList()
@@ -115,5 +130,7 @@ fun archivedSpools(spools: List<Spool>): List<Spool> = spools.filter { it.archiv
 
 fun activeSpools(spools: List<Spool>): List<Spool> = spools.filter { it.archivedAt == null }
 
-fun timestampForFilename(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
-    instant.atZone(zone).toLocalDate().toString()
+fun timestampForFilename(
+    instant: Instant,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String = instant.atZone(zone).toLocalDate().toString()
