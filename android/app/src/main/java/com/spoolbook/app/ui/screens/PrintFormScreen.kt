@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -111,6 +112,7 @@ fun PrintFormScreen(
     if (editing && existing == null) {
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = { ScreenTopBar(title = stringResource(R.string.edit_print), onBack = onBack) },
         ) { inner ->
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
@@ -253,6 +255,7 @@ fun PrintFormScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ScreenTopBar(
                 title = if (editing) stringResource(R.string.edit_print) else stringResource(R.string.log_print),
@@ -305,7 +308,7 @@ fun PrintFormScreen(
             if (!editing && selectableSpools.isEmpty()) {
                 item {
                     MessageBanner(
-                        "No active spools are available. Add or restore a spool before logging a print.",
+                        stringResource(R.string.no_active_spools_print_error),
                         isError = true,
                     )
                 }
@@ -313,7 +316,7 @@ fun PrintFormScreen(
             if (targetArchived) {
                 item {
                     MessageBanner(
-                        "This spool is archived. You can update its existing entry, but restore the spool before logging a new print to it.",
+                        stringResource(R.string.archived_spool_print_warning),
                     )
                 }
             }
@@ -327,8 +330,10 @@ fun PrintFormScreen(
                         ) {
                             PickerField(
                                 label = stringResource(R.string.spool),
-                                value = selectedSpool?.name ?: if (draft.spoolId.isNotBlank()) "Unavailable spool" else "",
-                                placeholder = "Choose a filament spool",
+                                value =
+                                    selectedSpool?.name
+                                        ?: if (draft.spoolId.isNotBlank()) stringResource(R.string.unavailable_spool) else "",
+                                placeholder = stringResource(R.string.choose_filament_spool),
                                 onClick = { showSpoolPicker = true },
                                 enabled = !saving,
                                 error = errors.spoolId.takeIf { showErrors },
@@ -338,7 +343,7 @@ fun PrintFormScreen(
                                 value = draft.projectName,
                                 onValueChange = { draft = draft.copy(projectName = it) },
                                 label = stringResource(R.string.project_name),
-                                placeholder = "e.g. Desk cable clips",
+                                placeholder = stringResource(R.string.placeholder_project_name),
                                 error = errors.projectName.takeIf { showErrors },
                                 enabled = !saving,
                             )
@@ -357,7 +362,7 @@ fun PrintFormScreen(
                                     value = draft.gramsPerItem,
                                     onValueChange = { draft = draft.copy(gramsPerItem = it) },
                                     label = stringResource(R.string.grams_per_item),
-                                    placeholder = "e.g. 42.5",
+                                    placeholder = stringResource(R.string.placeholder_grams_per_item),
                                     error = errors.gramsPerItem.takeIf { showErrors },
                                     enabled = !saving,
                                     keyboardType = KeyboardType.Decimal,
@@ -441,14 +446,14 @@ fun PrintFormScreen(
                             if (projected < 0.0) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "This print will leave the spool below zero.",
+                                    text = stringResource(R.string.print_below_zero_warning),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             }
                         } else {
                             Text(
-                                text = "Enter a quantity and weight to preview the result.",
+                                text = stringResource(R.string.print_preview_prompt),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -465,7 +470,7 @@ fun PrintFormScreen(
                                 value = draft.notes,
                                 onValueChange = { draft = draft.copy(notes = it) },
                                 label = stringResource(R.string.notes_optional),
-                                placeholder = "Failed supports, settings, or anything worth remembering…",
+                                placeholder = stringResource(R.string.placeholder_notes_print),
                                 singleLine = false,
                                 minLines = 3,
                                 enabled = !saving,
@@ -508,7 +513,7 @@ fun PrintFormScreen(
 
     if (showSpoolPicker) {
         SpoolPickerDialog(
-            title = "Choose a spool",
+            title = stringResource(R.string.choose_spool),
             spools = selectableSpools,
             selectedId = draft.spoolId.takeIf { it.isNotBlank() },
             remainingById = remainingById,
@@ -517,15 +522,17 @@ fun PrintFormScreen(
                 showSpoolPicker = false
             },
             onDismiss = { showSpoolPicker = false },
-            emptyMessage = "No active spools are available. Add or restore a spool first.",
+            emptyMessage = stringResource(R.string.no_active_spools_picker_empty),
         )
     }
 
     if (showDeleteConfirm && printId != null) {
+        val deleteFailure = stringResource(R.string.delete_print_failed)
+        val unavailableMessage = stringResource(R.string.print_unavailable)
         ConfirmDialog(
             title = stringResource(R.string.delete_print_title),
-            message = "The entry will be removed from history and its filament will be added back to the spool. This can't be undone.",
-            confirmLabel = "Delete print",
+            message = stringResource(R.string.delete_print_message),
+            confirmLabel = stringResource(R.string.delete_print_confirm),
             destructive = true,
             onConfirm = {
                 showDeleteConfirm = false
@@ -535,10 +542,10 @@ fun PrintFormScreen(
                         existing?.let {
                             viewModel.deletePrintRecord(it, expectedRevision = requireNotNull(draft.baseRevision))
                         }
-                            ?: Result.failure(IllegalStateException("This print is no longer available."))
+                            ?: Result.failure(IllegalStateException(unavailableMessage))
                     saving = false
                     result.onSuccess { onSaved() }.onFailure {
-                        serverError = it.message ?: "Couldn't delete this print."
+                        serverError = it.message ?: deleteFailure
                         conflict = it is InventoryConflictException
                     }
                 }

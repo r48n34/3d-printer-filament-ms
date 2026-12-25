@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.spoolbook.app.R
 import com.spoolbook.app.domain.AdjustmentKind
+import com.spoolbook.app.domain.StockStatus
 import com.spoolbook.app.domain.formatGramsCompact
 import java.time.Instant
 import java.time.LocalDate
@@ -79,4 +80,13 @@ fun kindLabel(kind: AdjustmentKind): String =
         AdjustmentKind.ADD -> stringResource(R.string.add_filament)
         AdjustmentKind.REMOVE -> stringResource(R.string.remove_waste)
         AdjustmentKind.SET -> stringResource(R.string.set_weight)
+    }
+
+@Composable
+fun stockStatusText(status: StockStatus): String =
+    when (status) {
+        StockStatus.ARCHIVED -> stringResource(R.string.status_archived_spool)
+        StockStatus.BELOW_ZERO -> stringResource(R.string.status_below_zero)
+        StockStatus.RUNNING_LOW -> stringResource(R.string.status_running_low)
+        StockStatus.IN_STOCK -> stringResource(R.string.status_in_stock)
     }

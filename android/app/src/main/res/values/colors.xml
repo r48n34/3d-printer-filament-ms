@@ -21,7 +21,7 @@
     <color name="widget_action_sheen">#1AFFFFFF</color>
     <color name="widget_action_sheen_clear">#00FFFFFF</color>
     <!-- Dark glacier glass: deep blue-graphite frost with an icy rim. -->
-    <color name="widget_dark_contour">#8092B5D6</color>
+    <color name="widget_dark_contour">#408BA8C8</color>
     <color name="widget_dark_top">#F2172538</color>
     <color name="widget_dark_bottom">#EB0D1827</color>
     <color name="widget_dark_compact_top">#F7192A3E</color>
@@ -29,13 +29,16 @@
     <color name="widget_dark_blue_wash">#384E83E0</color>
     <color name="widget_dark_mint_wash">#303FAF91</color>
     <color name="widget_dark_wash_clear">#004E83E0</color>
-    <color name="widget_dark_rim">#70D5E6FF</color>
+    <color name="widget_dark_rim">#26DCEBFF</color>
     <color name="widget_dark_lip_top">#0008121E</color>
     <color name="widget_dark_lip_bottom">#5908121E</color>
-    <color name="widget_dark_action_contour">#9986A9FF</color>
+    <color name="widget_dark_action_contour">#4D86A9FF</color>
     <color name="widget_dark_action_top">#FF2756CF</color>
     <color name="widget_dark_action_bottom">#FF17358F</color>
-    <color name="widget_dark_action_rim">#66D6E4FF</color>
+    <color name="widget_dark_action_rim">#33D6E4FF</color>
     <color name="widget_dark_action_sheen">#1FFFFFFF</color>
     <color name="widget_dark_action_sheen_clear">#00FFFFFF</color>
+    <!-- Loading placeholder colors (overridden in values-night). -->
+    <color name="widget_loading_surface">#FFFFFF</color>
+    <color name="widget_loading_text">#2556D8</color>
 </resources>

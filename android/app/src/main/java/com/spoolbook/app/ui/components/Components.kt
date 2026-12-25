@@ -1,6 +1,7 @@
 package com.spoolbook.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -62,7 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.spoolbook.app.R
 import com.spoolbook.app.domain.StockStatus
 import com.spoolbook.app.domain.parseHexColor
-import com.spoolbook.app.domain.stockStatusLabel
+import com.spoolbook.app.ui.theme.LocalSpoolbookDarkTheme
 
 @Composable
 fun BrandTopBar(
@@ -79,19 +83,36 @@ fun BrandTopBar(
                 .padding(start = 16.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val dark = LocalSpoolbookDarkTheme.current
         Box(
             modifier =
                 Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primary),
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .border(
+                        width = 0.75.dp,
+                        color = if (dark) Color(0x40DCEBFF) else Color(0x1F0F1C2D),
+                        shape = RoundedCornerShape(9.dp),
+                    ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Outlined.Inventory2,
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_background),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(18.dp),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.42f
+                            scaleY = 1.42f
+                        },
             )
         }
         Spacer(Modifier.width(9.dp))
@@ -107,7 +128,11 @@ fun BrandTopBar(
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         if (onOpenSettings != null) {
             IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.open_settings))
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.open_settings),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
             }
         }
     }
@@ -172,7 +197,6 @@ fun SpoolColorSwatch(
     color: String?,
     modifier: Modifier = Modifier,
     size: Dp = 32.dp,
-    corner: Dp = 16.dp,
 ) {
     val parsed = parseHexColor(color)?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceVariant
     Box(
@@ -241,7 +265,7 @@ fun StatusChip(
                     .background(content),
         )
         Text(
-            text = stockStatusLabel(status),
+            text = stockStatusText(status),
             style = MaterialTheme.typography.labelMedium,
             color = content,
             maxLines = 1,
@@ -419,6 +443,7 @@ private fun RowScope.BottomItem(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val dark = LocalSpoolbookDarkTheme.current
     val shape = RoundedCornerShape(18.dp)
     val contentColor = if (selected) colors.primary else colors.onSurfaceVariant
     Column(
@@ -441,7 +466,7 @@ private fun RowScope.BottomItem(
                                         colors.primaryContainer.copy(alpha = 0.6f),
                                     ),
                                 ),
-                            ).border(1.dp, Color.White.copy(alpha = 0.55f), shape)
+                            ).border(1.dp, Color.White.copy(alpha = if (dark) 0.2f else 0.55f), shape)
                     } else {
                         Modifier
                     },

@@ -2,6 +2,7 @@ package com.spoolbook.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -95,35 +96,35 @@ private val DarkColors =
     darkColorScheme(
         primary = Color(0xFF91AEFF),
         onPrimary = Color(0xFF0B245B),
-        primaryContainer = Color(0xFF1B3975),
+        primaryContainer = Color(0xFF19366E),
         onPrimaryContainer = Color(0xFFDCE6FF),
-        secondary = Color(0xFF7CD3AD),
-        onSecondary = Color(0xFF063524),
-        secondaryContainer = Color(0xFF143B2F),
-        onSecondaryContainer = Color(0xFFC6F3DF),
+        secondary = Color(0xFF6ADDBB),
+        onSecondary = Color(0xFF053324),
+        secondaryContainer = Color(0xFF113A31),
+        onSecondaryContainer = Color(0xFFC4F5E4),
         tertiary = Color(0xFFF1B675),
         onTertiary = Color(0xFF4E2A04),
         tertiaryContainer = Color(0xFF533812),
         onTertiaryContainer = Color(0xFFFFE0B8),
-        background = Color(0xFF0E131B),
-        onBackground = Color(0xFFEDF1F6),
-        surface = Color(0xFF151C26),
-        onSurface = Color(0xFFEDF1F6),
-        surfaceVariant = Color(0xFF1D2734),
-        onSurfaceVariant = Color(0xFFA8B4C4),
-        outline = Color(0xFF8897AA),
-        outlineVariant = Color(0xFF2C3848),
+        background = Color(0xFF0A1320),
+        onBackground = Color(0xFFEDF2F8),
+        surface = Color(0xFF111E2F),
+        onSurface = Color(0xFFEDF2F8),
+        surfaceVariant = Color(0xFF182940),
+        onSurfaceVariant = Color(0xFFA6B8CE),
+        outline = Color(0xFF7D93AC),
+        outlineVariant = Color(0xFF263B54),
         error = Color(0xFFFFB4AB),
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF5C1B14),
         onErrorContainer = Color(0xFFFFDAD5),
         surfaceTint = Color.Transparent,
         inverseSurface = Color(0xFFEAF0F6),
-        inverseOnSurface = Color(0xFF17202A),
+        inverseOnSurface = Color(0xFF152030),
         inversePrimary = BrandAccent,
         scrim = Color.Black,
-        surfaceBright = Color(0xFF263243),
-        surfaceDim = Color(0xFF0E131B),
+        surfaceBright = Color(0xFF21344D),
+        surfaceDim = Color(0xFF0A1320),
     )
 
 private val AppTypography =
@@ -252,12 +253,17 @@ fun SpoolbookTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
+    val colorScheme = if (darkTheme) DarkColors else LightColors
     CompositionLocalProvider(LocalSpoolbookDarkTheme provides darkTheme) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = colorScheme,
             typography = AppTypography,
             shapes = AppShapes,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides colorScheme.onBackground,
+                content = content,
+            )
+        }
     }
 }

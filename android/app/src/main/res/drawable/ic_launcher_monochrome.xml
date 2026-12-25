@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.90"
+        android:scaleY="0.90"
+        android:translateX="0.5"
+        android:translateY="1.0">
+
+        <!-- Top flange with hollow axle cutout -->
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M26,35.5a26,12.6 0 1,0 52,0a26,12.6 0 1,0 -52,0zM42.8,35.5a9.2,4.5 0 1,0 18.4,0a9.2,4.5 0 1,0 -18.4,0z" />
+
+        <!-- Wound filament drum middle band -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M32,46.5c5,3.2 12.2,5.1 20,5.1s15,-1.9 20,-5.1v7c-4.2,0.5 -8.5,2.4 -11.5,5.5c-2.5,0.4 -5.5,0.6 -8.5,0.6c-7.8,0 -15,-1.9 -20,-5.1z" />
+
+        <!-- Lower flange left arc -->
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M26,64.5c1.8,1.1 4,2.1 6.4,2.9c5.2,1.8 12.1,2.8 19.6,2.8c1.3,0 2.7,0 4,-0.1v7.6c-1.3,0.1 -2.7,0.1 -4,0.1c-14.36,0 -26,-5.64 -26,-12.6z" />
+
+        <!-- Floating ledger card with negative-space lines -->
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M64.5,53h12a5.5,5.5 0 0,1 5.5,5.5v14a5.5,5.5 0 0,1 -5.5,5.5h-12a5.5,5.5 0 0,1 -5.5,-5.5v-14a5.5,5.5 0 0,1 5.5,-5.5zM63.5,59v2.6h14v-2.6zM63.5,64.2v2.4h10v-2.4zM63.5,69.4v2.4h12.5v-2.4z" />
+    </group>
+</vector>

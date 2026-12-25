@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,6 +119,7 @@ fun SpoolDetailScreen(
     if (spool == null) {
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = { ScreenTopBar(title = stringResource(R.string.spool), onBack = onBack) },
         ) { inner ->
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
@@ -143,6 +145,7 @@ fun SpoolDetailScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ScreenTopBar(
                 title = spool.name,
@@ -150,7 +153,11 @@ fun SpoolDetailScreen(
                 actions = {
                     Box {
                         IconButton(onClick = { menuOpen = true }, enabled = !working) {
-                            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.spool_actions))
+                            Icon(
+                                Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(R.string.spool_actions),
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            )
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
@@ -343,25 +350,33 @@ fun SpoolDetailScreen(
 
     pendingAction?.let { pending ->
         val action = pending.action
+        val archivedFeedback = stringResource(R.string.spool_archived)
+        val restoredFeedback = stringResource(R.string.spool_restored)
+        val updateFailed = stringResource(R.string.update_spool_failed)
         val (title, message, confirmLabel) =
             when (action) {
                 DetailAction.ARCHIVE ->
                     Triple(
-                        "Archive this spool?",
-                        "${spool.name} will leave the active shelf. Its history stays available.",
-                        "Archive spool",
+                        stringResource(R.string.archive_spool_title),
+                        stringResource(R.string.archive_spool_message, spool.name),
+                        stringResource(R.string.archive_spool),
                     )
                 DetailAction.RESTORE ->
                     Triple(
-                        "Restore this spool?",
-                        "${spool.name} will return to the active shelf.",
-                        "Restore spool",
+                        stringResource(R.string.restore_spool_title),
+                        stringResource(R.string.restore_spool_message, spool.name),
+                        stringResource(R.string.restore_spool),
                     )
                 DetailAction.DELETE ->
                     Triple(
-                        "Delete this spool?",
-                        "${spool.name} and its ${prints.size} print ${if (prints.size == 1) "entry" else "entries"} plus ${adjustments.size} ${if (adjustments.size == 1) "adjustment" else "adjustments"} will be removed.",
-                        "Delete spool",
+                        stringResource(R.string.delete_spool_title),
+                        stringResource(
+                            R.string.delete_spool_message,
+                            spool.name,
+                            pluralStringResource(R.plurals.print_count, prints.size, prints.size),
+                            pluralStringResource(R.plurals.adjustment_count, adjustments.size, adjustments.size),
+                        ),
+                        stringResource(R.string.delete_spool),
                     )
             }
         ConfirmDialog(
@@ -385,12 +400,12 @@ fun SpoolDetailScreen(
                     result
                         .onSuccess {
                             when (action) {
-                                DetailAction.ARCHIVE -> feedback = "Spool archived."
-                                DetailAction.RESTORE -> feedback = "Spool restored."
+                                DetailAction.ARCHIVE -> feedback = archivedFeedback
+                                DetailAction.RESTORE -> feedback = restoredFeedback
                                 DetailAction.DELETE -> onBack()
                             }
                         }.onFailure {
-                            errorMessage = it.message ?: "Couldn't update that spool."
+                            errorMessage = it.message ?: updateFailed
                         }
                 }
             },
@@ -415,7 +430,7 @@ private fun SpoolSummaryCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SpoolColorSwatch(color = spool.color, size = 30.dp)
                 Text(
-                    subtitle.ifBlank { "Filament spool" },
+                    subtitle.ifBlank { stringResource(R.string.filament_spool_fallback) },
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
@@ -446,7 +461,7 @@ private fun SpoolSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "$percentLabel of ${formatGramsCompact(spool.initialWeightG)}",
+                    stringResource(R.string.percent_of_initial, percentLabel, formatGramsCompact(spool.initialWeightG)),
                     modifier = Modifier.padding(bottom = 5.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,

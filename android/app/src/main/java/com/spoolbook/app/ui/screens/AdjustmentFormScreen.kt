@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -117,6 +118,7 @@ fun AdjustmentFormScreen(
     if (editing && existing == null) {
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = { ScreenTopBar(title = stringResource(R.string.edit_adjustment), onBack = onBack) },
         ) { inner ->
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
@@ -255,6 +257,7 @@ fun AdjustmentFormScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ScreenTopBar(
                 title = if (editing) stringResource(R.string.edit_adjustment) else stringResource(R.string.adjust_stock),
@@ -268,11 +271,13 @@ fun AdjustmentFormScreen(
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                         PrimaryActionButton(
                             text =
-                                when {
-                                    saving -> stringResource(R.string.saving)
-                                    editing -> stringResource(R.string.save_changes)
-                                    else -> "Save adjustment"
-                                },
+                                stringResource(
+                                    when {
+                                        saving -> R.string.saving
+                                        editing -> R.string.save_changes
+                                        else -> R.string.save_adjustment
+                                    },
+                                ),
                             onClick = ::submit,
                             modifier = Modifier.weight(1f),
                             enabled = !saving,
@@ -307,7 +312,7 @@ fun AdjustmentFormScreen(
             if (!editing && selectableSpools.isEmpty()) {
                 item {
                     MessageBanner(
-                        "No active spools are available. Add or restore a spool before adjusting it.",
+                        stringResource(R.string.no_active_spools_adjust_error),
                         isError = true,
                     )
                 }
@@ -315,7 +320,7 @@ fun AdjustmentFormScreen(
             if (targetArchived) {
                 item {
                     MessageBanner(
-                        "This spool is archived. You can update its existing entry, but restore the spool before adding a new adjustment.",
+                        stringResource(R.string.archived_spool_adjust_warning),
                     )
                 }
             }
@@ -326,8 +331,10 @@ fun AdjustmentFormScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             PickerField(
                                 label = stringResource(R.string.spool),
-                                value = selectedSpool?.name ?: if (draft.spoolId.isNotBlank()) "Unavailable spool" else "",
-                                placeholder = "Choose a filament spool",
+                                value =
+                                    selectedSpool?.name
+                                        ?: if (draft.spoolId.isNotBlank()) stringResource(R.string.unavailable_spool) else "",
+                                placeholder = stringResource(R.string.choose_filament_spool),
                                 onClick = { showSpoolPicker = true },
                                 enabled = !saving,
                                 error = errors.spoolId.takeIf { showErrors },
@@ -393,7 +400,14 @@ fun AdjustmentFormScreen(
                                 value = draft.amountG,
                                 onValueChange = { draft = draft.copy(amountG = it) },
                                 label = amountLabel(draft.kind),
-                                placeholder = if (draft.kind == AdjustmentKind.SET) "e.g. 420" else "e.g. 25",
+                                placeholder =
+                                    stringResource(
+                                        if (draft.kind == AdjustmentKind.SET) {
+                                            R.string.placeholder_amount_set
+                                        } else {
+                                            R.string.placeholder_amount_delta
+                                        },
+                                    ),
                                 error = errors.amountG.takeIf { showErrors },
                                 enabled = !saving,
                                 keyboardType = KeyboardType.Decimal,
@@ -403,11 +417,13 @@ fun AdjustmentFormScreen(
                                 onValueChange = { draft = draft.copy(reason = it) },
                                 label = stringResource(R.string.reason),
                                 placeholder =
-                                    when (draft.kind) {
-                                        AdjustmentKind.ADD -> "e.g. Returned unused filament"
-                                        AdjustmentKind.REMOVE -> "e.g. Nozzle purge and failed test"
-                                        AdjustmentKind.SET -> "e.g. Monthly shelf count"
-                                    },
+                                    stringResource(
+                                        when (draft.kind) {
+                                            AdjustmentKind.ADD -> R.string.placeholder_reason_add
+                                            AdjustmentKind.REMOVE -> R.string.placeholder_reason_remove
+                                            AdjustmentKind.SET -> R.string.placeholder_reason_set
+                                        },
+                                    ),
                                 error = errors.reason.takeIf { showErrors },
                                 enabled = !saving,
                             )
@@ -428,7 +444,7 @@ fun AdjustmentFormScreen(
                 SurfaceCard {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Summary",
+                            text = stringResource(R.string.summary),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -437,7 +453,7 @@ fun AdjustmentFormScreen(
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        "Remaining after",
+                                        stringResource(R.string.remaining_after),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -458,7 +474,7 @@ fun AdjustmentFormScreen(
                                 if (currentBalance != null && delta != null) {
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
-                                            "Current balance",
+                                            stringResource(R.string.current_balance),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -493,20 +509,18 @@ fun AdjustmentFormScreen(
                                 if (delta != null) {
                                     val effect =
                                         when (draft.kind) {
-                                            AdjustmentKind.ADD -> "adds ${formatGramsCompact(delta)}"
+                                            AdjustmentKind.ADD -> stringResource(R.string.effect_adds, formatGramsCompact(delta))
                                             AdjustmentKind.REMOVE ->
-                                                if (delta <=
-                                                    0.0
-                                                ) {
-                                                    "removes ${formatGramsCompact(-delta)}"
+                                                if (delta <= 0.0) {
+                                                    stringResource(R.string.effect_removes, formatGramsCompact(-delta))
                                                 } else {
-                                                    "adds ${formatGramsCompact(delta)}"
+                                                    stringResource(R.string.effect_adds, formatGramsCompact(delta))
                                                 }
                                             AdjustmentKind.SET ->
                                                 when {
-                                                    delta > 0.0 -> "adds ${formatGramsCompact(delta)}"
-                                                    delta < 0.0 -> "removes ${formatGramsCompact(-delta)}"
-                                                    else -> "no change"
+                                                    delta > 0.0 -> stringResource(R.string.effect_adds, formatGramsCompact(delta))
+                                                    delta < 0.0 -> stringResource(R.string.effect_removes, formatGramsCompact(-delta))
+                                                    else -> stringResource(R.string.effect_no_change)
                                                 }
                                         }
                                     Text(
@@ -520,14 +534,14 @@ fun AdjustmentFormScreen(
                             if (projected < 0.0) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "This adjustment will leave the spool below zero.",
+                                    text = stringResource(R.string.adjustment_below_zero_warning),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             }
                         } else {
                             Text(
-                                text = "Enter an amount to preview the new balance.",
+                                text = stringResource(R.string.adjustment_preview_prompt),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -544,7 +558,7 @@ fun AdjustmentFormScreen(
                                 value = draft.notes,
                                 onValueChange = { draft = draft.copy(notes = it) },
                                 label = stringResource(R.string.notes_optional),
-                                placeholder = "Anything worth remembering about this adjustment…",
+                                placeholder = stringResource(R.string.placeholder_notes_adjustment),
                                 singleLine = false,
                                 minLines = 3,
                                 enabled = !saving,
@@ -587,7 +601,7 @@ fun AdjustmentFormScreen(
 
     if (showSpoolPicker) {
         SpoolPickerDialog(
-            title = "Choose a spool",
+            title = stringResource(R.string.choose_spool),
             spools = selectableSpools,
             selectedId = draft.spoolId.takeIf { it.isNotBlank() },
             remainingById = remainingById,
@@ -596,15 +610,17 @@ fun AdjustmentFormScreen(
                 showSpoolPicker = false
             },
             onDismiss = { showSpoolPicker = false },
-            emptyMessage = "No active spools are available. Add or restore a spool first.",
+            emptyMessage = stringResource(R.string.no_active_spools_picker_empty),
         )
     }
 
     if (showDeleteConfirm && adjustmentId != null) {
+        val deleteFailure = stringResource(R.string.delete_adjustment_failed)
+        val unavailableMessage = stringResource(R.string.adjustment_unavailable)
         ConfirmDialog(
             title = stringResource(R.string.delete_adjustment_title),
-            message = "The entry will be removed from history and its effect will be taken out of the spool balance. This can't be undone.",
-            confirmLabel = "Delete adjustment",
+            message = stringResource(R.string.delete_adjustment_message),
+            confirmLabel = stringResource(R.string.delete_adjustment_confirm),
             destructive = true,
             onConfirm = {
                 showDeleteConfirm = false
@@ -614,10 +630,10 @@ fun AdjustmentFormScreen(
                         existing?.let {
                             viewModel.deleteAdjustmentRecord(it, expectedRevision = requireNotNull(draft.baseRevision))
                         }
-                            ?: Result.failure(IllegalStateException("This adjustment is no longer available."))
+                            ?: Result.failure(IllegalStateException(unavailableMessage))
                     saving = false
                     result.onSuccess { onSaved() }.onFailure {
-                        serverError = it.message ?: "Couldn't delete this adjustment."
+                        serverError = it.message ?: deleteFailure
                         conflict = it is InventoryConflictException
                     }
                 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -97,6 +98,7 @@ fun SpoolFormScreen(
     if (editing && existing == null) {
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = { ScreenTopBar(title = stringResource(R.string.edit_spool), onBack = onBack) },
         ) { inner ->
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
@@ -160,6 +162,7 @@ fun SpoolFormScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ScreenTopBar(
                 title = stringResource(if (editing) R.string.edit_spool else R.string.new_spool),
@@ -221,7 +224,7 @@ fun SpoolFormScreen(
                                 value = draft.name,
                                 onValueChange = { draft = draft.copy(name = it) },
                                 label = stringResource(R.string.spool_name),
-                                placeholder = "e.g. Galaxy Black PETG",
+                                placeholder = stringResource(R.string.placeholder_spool_name),
                                 error = errors.name.takeIf { showErrors },
                                 enabled = !saving,
                             )
@@ -272,7 +275,7 @@ fun SpoolFormScreen(
                                     value = draft.customMaterial,
                                     onValueChange = { draft = draft.copy(customMaterial = it) },
                                     label = stringResource(R.string.custom_material),
-                                    placeholder = "e.g. Nylon, PC, Wood-fill",
+                                    placeholder = stringResource(R.string.placeholder_custom_material),
                                     error = errors.customMaterial.takeIf { showErrors },
                                     enabled = !saving,
                                 )
@@ -301,7 +304,7 @@ fun SpoolFormScreen(
                                 value = draft.brand,
                                 onValueChange = { draft = draft.copy(brand = it) },
                                 label = stringResource(R.string.brand_optional),
-                                placeholder = "e.g. Prusament, eSun, Bambu Lab",
+                                placeholder = stringResource(R.string.placeholder_brand),
                                 enabled = !saving,
                             )
                             OptionalDatePickerField(
@@ -309,7 +312,7 @@ fun SpoolFormScreen(
                                 date = draft.purchaseDate,
                                 onDateSelected = { if (!saving) draft = draft.copy(purchaseDate = it) },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = "Not set",
+                                placeholder = stringResource(R.string.not_set),
                             )
                             if (draft.purchaseDate != null) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -351,7 +354,7 @@ fun SpoolFormScreen(
                                 value = draft.notes,
                                 onValueChange = { draft = draft.copy(notes = it) },
                                 label = stringResource(R.string.notes_optional),
-                                placeholder = "Storage spot, drying schedule, anything useful…",
+                                placeholder = stringResource(R.string.placeholder_notes_spool),
                                 singleLine = false,
                                 minLines = 3,
                                 enabled = !saving,
@@ -393,9 +396,10 @@ fun SpoolFormScreen(
     }
 
     if (showDeleteConfirm && spoolId != null && existing != null) {
+        val deleteFailure = stringResource(R.string.delete_spool_failed)
         ConfirmDialog(
             title = stringResource(R.string.delete_spool_permanent),
-            message = "\"${existing.name}\" and all of its prints and adjustments will be removed from this device. This can't be undone.",
+            message = stringResource(R.string.delete_spool_permanent_message, existing.name),
             confirmLabel = stringResource(R.string.delete_spool),
             destructive = true,
             onConfirm = {
@@ -405,7 +409,7 @@ fun SpoolFormScreen(
                     val result = viewModel.deleteSpool(spoolId, requireNotNull(draft.baseRevision))
                     saving = false
                     result.onSuccess { onDeleted() }.onFailure {
-                        serverError = it.message ?: "Couldn’t delete this spool."
+                        serverError = it.message ?: deleteFailure
                         conflict = it is InventoryConflictException
                     }
                 }

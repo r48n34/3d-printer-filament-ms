@@ -4,7 +4,7 @@
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/widget_glass_contour" />
-            <corners android:radius="26dp" />
+            <corners android:radius="20dp" />
         </shape>
     </item>
     <item
@@ -18,7 +18,7 @@
                 android:endColor="@color/widget_glass_bottom"
                 android:startColor="@color/widget_glass_top"
                 android:type="linear" />
-            <corners android:radius="25dp" />
+            <corners android:radius="19dp" />
         </shape>
     </item>
     <item
@@ -34,7 +34,7 @@
                 android:gradientRadius="220dp"
                 android:startColor="@color/widget_glass_blue_wash"
                 android:type="radial" />
-            <corners android:radius="25dp" />
+            <corners android:radius="19dp" />
         </shape>
     </item>
     <item
@@ -50,7 +50,7 @@
                 android:gradientRadius="190dp"
                 android:startColor="@color/widget_glass_mint_wash"
                 android:type="radial" />
-            <corners android:radius="25dp" />
+            <corners android:radius="19dp" />
         </shape>
     </item>
     <item
@@ -64,7 +64,7 @@
                 android:endColor="@color/widget_glass_lip_bottom"
                 android:startColor="@color/widget_glass_lip_top"
                 android:type="linear" />
-            <corners android:radius="25dp" />
+            <corners android:radius="19dp" />
         </shape>
     </item>
     <item
@@ -77,7 +77,7 @@
             <stroke
                 android:width="1dp"
                 android:color="@color/widget_glass_rim" />
-            <corners android:radius="25dp" />
+            <corners android:radius="19dp" />
         </shape>
     </item>
 </layer-list>

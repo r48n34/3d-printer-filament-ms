@@ -20,9 +20,11 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,8 +115,11 @@ fun GlassSurface(
                 ).clip(shape)
                 .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
                 .border(1.dp, rim, shape),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            content()
+        }
+    }
 }
 
 @Composable
@@ -126,8 +131,10 @@ fun GlassIconActionButton(
     primary: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    val dark = LocalSpoolbookDarkTheme.current
     val shape = CircleShape
     if (primary) {
+        val topStop = if (dark) Color(0xFFA8C0FF) else Color(0xFF3B6BE8)
         Box(
             modifier =
                 modifier
@@ -141,7 +148,7 @@ fun GlassIconActionButton(
                     ).clip(shape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF3B6BE8), colors.primary),
+                            listOf(topStop, colors.primary),
                         ),
                     ).border(1.dp, Color.White.copy(alpha = 0.24f), shape)
                     .clickable(role = Role.Button, onClick = onClick)

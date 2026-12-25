@@ -19,16 +19,28 @@ const theme = createTheme({
     primaryShade: 6,
     colors: {
         cobalt: [
-            "#f1f5ff",
-            "#e2eaff",
-            "#c8d8ff",
-            "#a4beff",
-            "#7c9df5",
-            "#537ee9",
-            "#2556d8",
-            "#1c46bb",
-            "#183a97",
-            "#172f76",
+            "#eef4ff",
+            "#dce7ff",
+            "#b9d0ff",
+            "#8fb3ff",
+            "#6b9cff",
+            "#4980f2",
+            "#2f62de",
+            "#2352cb",
+            "#1b3fa3",
+            "#16327e",
+        ],
+        dark: [
+            "#edf2f8",
+            "#cad8e8",
+            "#a6b8ce",
+            "#849bb6",
+            "#4e647f",
+            "#263b54",
+            "#182940",
+            "#111e2f",
+            "#0d1929",
+            "#0a1320",
         ],
     },
     defaultRadius: "md",
@@ -48,13 +60,13 @@ const theme = createTheme({
             defaultProps: {
                 radius: "16px",
                 centered: true,
-                overlayProps: { backgroundOpacity: 0.36, blur: 3 },
+                overlayProps: { backgroundOpacity: 0.62, blur: 5 },
             },
         },
         Drawer: {
             defaultProps: {
                 position: "right",
-                overlayProps: { backgroundOpacity: 0.3, blur: 2 },
+                overlayProps: { backgroundOpacity: 0.56, blur: 4 },
             },
         },
         Notifications: { defaultProps: { radius: "md" } },
@@ -63,7 +75,11 @@ const theme = createTheme({
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
-        <MantineProvider theme={theme} defaultColorScheme="light">
+        <MantineProvider
+            theme={theme}
+            defaultColorScheme="dark"
+            forceColorScheme="dark"
+        >
             <Notifications position="top-right" />
             <ModalsProvider>
                 <BrowserRouter>

@@ -1,21 +1,150 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M32,29h44v8h-44zM32,71h44v8h-44z" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="5"
-        android:pathData="M38,37h32v34h-32z" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="4"
-        android:pathData="M42,45h24M42,54h24M42,63h24" />
+
+    <!-- Scaled inside the 66dp adaptive icon safe circle -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.90"
+        android:scaleY="0.90"
+        android:translateX="0.5"
+        android:translateY="1.0">
+
+        <!-- Soft cast shadow under spool -->
+        <path
+            android:fillColor="#7A040A12"
+            android:pathData="M26,83a26,7 0 1,0 52,0a26,7 0 1,0 -52,0z" />
+
+        <!-- Bottom flange thickness rim -->
+        <path
+            android:fillColor="#FF1B3A8A"
+            android:pathData="M26,64.5v4.2c0,7 11.6,12.6 26,12.6s26,-5.6 26,-12.6v-4.2z" />
+
+        <!-- Bottom flange top face -->
+        <path android:pathData="M26,64.5a26,12.6 0 1,0 52,0a26,12.6 0 1,0 -52,0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="28"
+                    android:startY="62"
+                    android:endX="80"
+                    android:endY="86">
+                    <item android:offset="0.0" android:color="#FF6A9BE8" />
+                    <item android:offset="0.5" android:color="#FF3C70D8" />
+                    <item android:offset="1.0" android:color="#FF234CB0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Wound filament drum -->
+        <path android:pathData="M32,37v26c0,5.2 9,9.5 20,9.5s20,-4.3 20,-9.5v-26z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="34"
+                    android:startY="40"
+                    android:endX="74"
+                    android:endY="68">
+                    <item android:offset="0.0" android:color="#FF3B72EA" />
+                    <item android:offset="0.5" android:color="#FF5B95FF" />
+                    <item android:offset="1.0" android:color="#FF30D1A9" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Subtle filament winding ridges -->
+        <path
+            android:pathData="M32.4,44.5c0,5.1 8.8,9.2 19.6,9.2s19.6,-4.1 19.6,-9.2"
+            android:strokeColor="#6BDCEBFF"
+            android:strokeWidth="1.6" />
+        <path
+            android:pathData="M32.4,50.8c0,5.1 8.8,9.2 19.6,9.2s19.6,-4.1 19.6,-9.2"
+            android:strokeColor="#470C2057"
+            android:strokeWidth="1.4" />
+        <path
+            android:pathData="M32.4,57.1c0,5.1 8.8,9.2 19.6,9.2s19.6,-4.1 19.6,-9.2"
+            android:strokeColor="#A6A7F5DF"
+            android:strokeWidth="1.8" />
+
+        <!-- Top flange rim thickness -->
+        <path
+            android:fillColor="#FF9BBCEF"
+            android:pathData="M26,35.5v3.8c0,7 11.6,12.6 26,12.6s26,-5.6 26,-12.6v-3.8z" />
+
+        <!-- Top flange face -->
+        <path android:pathData="M26,35.5a26,12.6 0 1,0 52,0a26,12.6 0 1,0 -52,0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="28"
+                    android:startY="24"
+                    android:endX="80"
+                    android:endY="48">
+                    <item android:offset="0.0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.6" android:color="#FFDCEBFF" />
+                    <item android:offset="1.0" android:color="#FF9FC1F2" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Center axle recess -->
+        <path
+            android:fillColor="#FF183268"
+            android:pathData="M42.8,35.5a9.2,4.5 0 1,0 18.4,0a9.2,4.5 0 1,0 -18.4,0z" />
+        <path
+            android:fillColor="#FF0D1D3D"
+            android:pathData="M45.8,36.2a6.2,3.0 0 1,0 12.4,0a6.2,3.0 0 1,0 -12.4,0z" />
+
+        <!-- Concentric molding ring highlights -->
+        <path
+            android:pathData="M33.8,35.5a18.2,8.7 0 1,0 36.4,0a18.2,8.7 0 1,0 -36.4,0z"
+            android:strokeColor="#382A58C7"
+            android:strokeWidth="1.1" />
+        <path
+            android:pathData="M29.2,35.5a22.8,10.9 0 1,0 45.6,0a22.8,10.9 0 1,0 -45.6,0z"
+            android:strokeColor="#B3FFFFFF"
+            android:strokeWidth="0.9" />
+
+        <!-- Floating frosted ledger card ("book") -->
+        <group
+            android:translateX="59"
+            android:translateY="53">
+            <!-- Card shadow -->
+            <path
+                android:fillColor="#61040A12"
+                android:pathData="M6.5,2.5h12a5.5,5.5 0 0,1 5.5,5.5v14a5.5,5.5 0 0,1 -5.5,5.5h-12a5.5,5.5 0 0,1 -5.5,-5.5v-14a5.5,5.5 0 0,1 5.5,-5.5z" />
+            <!-- Frosted card surface -->
+            <path
+                android:pathData="M5.5,0h12a5.5,5.5 0 0,1 5.5,5.5v14a5.5,5.5 0 0,1 -5.5,5.5h-12a5.5,5.5 0 0,1 -5.5,-5.5v-14a5.5,5.5 0 0,1 5.5,-5.5z"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="0.9">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="0"
+                        android:startY="0"
+                        android:endX="23"
+                        android:endY="25">
+                        <item android:offset="0.0" android:color="#FFF6FAFF" />
+                        <item android:offset="1.0" android:color="#FFD2E3FA" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <!-- Ledger entry lines -->
+            <path
+                android:fillColor="#FF2556D8"
+                android:pathData="M5.8,6h11.4a1.3,1.3 0 0,1 0,2.6h-11.4a1.3,1.3 0 0,1 0,-2.6z" />
+            <path
+                android:fillColor="#FF638CE8"
+                android:pathData="M5.7,11.2h7.6a1.2,1.2 0 0,1 0,2.4h-7.6a1.2,1.2 0 0,1 0,-2.4z" />
+            <path
+                android:fillColor="#FF28A988"
+                android:pathData="M5.7,16.4h10.1a1.2,1.2 0 0,1 0,2.4h-10.1a1.2,1.2 0 0,1 0,-2.4z" />
+        </group>
+    </group>
 </vector>

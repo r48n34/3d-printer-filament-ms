@@ -535,6 +535,7 @@ private fun HistoryEntryCard(
                         Icon(
                             Icons.Outlined.MoreVert,
                             contentDescription = stringResource(R.string.entry_actions),
+                            tint = colors.onSurfaceVariant,
                             modifier = Modifier.size(19.dp),
                         )
                     }

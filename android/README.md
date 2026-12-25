@@ -122,7 +122,7 @@ android/
 | Item                           | Version                |
 | ------------------------------ | ---------------------- |
 | Application ID                 | `com.spoolbook.app`    |
-| Version                        | 1.2.0 (3)              |
+| Version                        | 1.3.0 (4)              |
 | Minimum Android                | 8.0 (API 26)           |
 | Compile / target SDK           | 36                     |
 | Kotlin / KSP                   | 2.5.0 / 2.3.16         |

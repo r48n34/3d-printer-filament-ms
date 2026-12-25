@@ -126,11 +126,11 @@ private fun GlanceModifier.glacierGlass(
 ): GlanceModifier =
     background(
         ImageProvider(if (compact) palette.compactSurface else palette.boardSurface),
-    ).cornerRadius(if (compact) 22.dp else 26.dp)
+    ).cornerRadius(if (compact) 18.dp else 20.dp)
 
 private fun GlanceModifier.cobaltGlass(palette: WidgetPalette): GlanceModifier =
     background(ImageProvider(palette.actionSurface))
-        .cornerRadius(10.dp)
+        .cornerRadius(9.dp)
 
 private data class BoardSpec(
     val maxVisible: Int,
@@ -140,6 +140,9 @@ private data class BoardSpec(
     val headerGap: Dp,
     val rowGap: Dp,
     val columnGap: Dp,
+    val rowHeight: Dp,
+    val buttonSize: Dp,
+    val touchWidth: Dp,
     val dense: Boolean,
 )
 
@@ -165,21 +168,27 @@ private fun boardSpec(kind: WidgetLayoutKind): BoardSpec =
                 maxVisible = 3,
                 columns = 1,
                 horizontalPadding = 14.dp,
-                verticalPadding = 8.dp,
-                headerGap = 4.dp,
+                verticalPadding = 12.dp,
+                headerGap = 8.dp,
                 rowGap = 6.dp,
                 columnGap = 0.dp,
+                rowHeight = 42.dp,
+                buttonSize = 30.dp,
+                touchWidth = 40.dp,
                 dense = false,
             )
         WidgetLayoutKind.WIDE ->
             BoardSpec(
                 maxVisible = 2,
                 columns = 1,
-                horizontalPadding = 14.dp,
-                verticalPadding = 2.dp,
-                headerGap = 1.dp,
-                rowGap = 0.dp,
+                horizontalPadding = 16.dp,
+                verticalPadding = 12.dp,
+                headerGap = 3.dp,
+                rowGap = 2.dp,
                 columnGap = 0.dp,
+                rowHeight = 34.dp,
+                buttonSize = 28.dp,
+                touchWidth = 40.dp,
                 dense = true,
             )
         WidgetLayoutKind.LARGE ->
@@ -187,10 +196,13 @@ private fun boardSpec(kind: WidgetLayoutKind): BoardSpec =
                 maxVisible = 4,
                 columns = 1,
                 horizontalPadding = 16.dp,
-                verticalPadding = 5.dp,
-                headerGap = 4.dp,
-                rowGap = 2.dp,
+                verticalPadding = 14.dp,
+                headerGap = 6.dp,
+                rowGap = 4.dp,
                 columnGap = 0.dp,
+                rowHeight = 40.dp,
+                buttonSize = 32.dp,
+                touchWidth = 44.dp,
                 dense = false,
             )
         WidgetLayoutKind.WIDE_LARGE ->
@@ -199,9 +211,12 @@ private fun boardSpec(kind: WidgetLayoutKind): BoardSpec =
                 columns = 2,
                 horizontalPadding = 16.dp,
                 verticalPadding = 14.dp,
-                headerGap = 10.dp,
-                rowGap = 8.dp,
-                columnGap = 18.dp,
+                headerGap = 8.dp,
+                rowGap = 6.dp,
+                columnGap = 16.dp,
+                rowHeight = 38.dp,
+                buttonSize = 30.dp,
+                touchWidth = 40.dp,
                 dense = true,
             )
         WidgetLayoutKind.COMPACT ->
@@ -209,10 +224,13 @@ private fun boardSpec(kind: WidgetLayoutKind): BoardSpec =
                 maxVisible = 1,
                 columns = 1,
                 horizontalPadding = 14.dp,
-                verticalPadding = 12.dp,
-                headerGap = 6.dp,
+                verticalPadding = 10.dp,
+                headerGap = 2.dp,
                 rowGap = 0.dp,
                 columnGap = 0.dp,
+                rowHeight = 38.dp,
+                buttonSize = 28.dp,
+                touchWidth = 38.dp,
                 dense = true,
             )
     }
@@ -229,39 +247,51 @@ private fun CompactWidget(
     val context = LocalContext.current
     val openInventory = openInventoryAction(context)
     val first = summary.spools.firstOrNull()
-    Column(
+    val spec = boardSpec(WidgetLayoutKind.COMPACT)
+    // Separate the glass background container from the padded content Column so
+    // OEM launchers (such as ColorOS) never drop padding against corner clipping.
+    Box(
         modifier =
             GlanceModifier
                 .fillMaxSize()
-                .glacierGlass(compact = true, palette = palette)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .glacierGlass(compact = true, palette = palette),
     ) {
-        WidgetHeader(
-            summary = summary,
-            openInventory = openInventory,
-            compact = true,
-            dense = true,
-            palette = palette,
-        )
-        Spacer(modifier = GlanceModifier.defaultWeight())
-        if (first == null) {
-            EmptyShelf(
+        Column(
+            modifier =
+                GlanceModifier
+                    .fillMaxSize()
+                    .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+        ) {
+            WidgetHeader(
+                summary = summary,
                 openInventory = openInventory,
+                compact = true,
                 dense = true,
                 palette = palette,
-                modifier = GlanceModifier.fillMaxWidth(),
             )
-        } else {
-            SpoolRow(
-                spool = first,
-                detailAction = openSpoolAction(context, first.id),
-                logAction = logSpoolAction(context, first.id),
-                dense = true,
-                palette = palette,
-                modifier = GlanceModifier.fillMaxWidth(),
-            )
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            if (first == null) {
+                EmptyShelf(
+                    openInventory = openInventory,
+                    dense = true,
+                    palette = palette,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                )
+            } else {
+                SpoolRow(
+                    spool = first,
+                    detailAction = openSpoolAction(context, first.id),
+                    logAction = logSpoolAction(context, first.id),
+                    dense = true,
+                    rowHeight = spec.rowHeight,
+                    buttonSize = spec.buttonSize,
+                    touchWidth = spec.touchWidth,
+                    palette = palette,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                )
+            }
+            Spacer(modifier = GlanceModifier.defaultWeight())
         }
-        Spacer(modifier = GlanceModifier.defaultWeight())
     }
 }
 
@@ -275,77 +305,92 @@ private fun SpoolBoard(
     val openInventory = openInventoryAction(context)
     val visible = summary.spools.take(spec.maxVisible)
     val extra = summary.spools.size - visible.size
-    Column(
+    Box(
         modifier =
             GlanceModifier
                 .fillMaxSize()
-                .glacierGlass(compact = false, palette = palette)
-                .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+                .glacierGlass(compact = false, palette = palette),
     ) {
-        // Header gap and row gaps are folded into padding so the Column stays
-        // well under Glance's ten-child RemoteViews limit.
-        WidgetHeader(
-            summary = summary,
-            openInventory = openInventory,
-            compact = false,
-            dense = spec.dense,
-            bottomPadding = spec.headerGap,
-            palette = palette,
-        )
-        if (summary.spools.isEmpty()) {
-            EmptyShelf(
+        Column(
+            modifier =
+                GlanceModifier
+                    .fillMaxSize()
+                    .padding(horizontal = spec.horizontalPadding, vertical = spec.verticalPadding),
+        ) {
+            // Header gap and row gaps are folded into padding so the Column stays
+            // well under Glance's ten-child RemoteViews limit.
+            WidgetHeader(
+                summary = summary,
                 openInventory = openInventory,
+                compact = false,
                 dense = spec.dense,
+                bottomPadding = spec.headerGap,
                 palette = palette,
-                modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
             )
-        } else {
-            if (spec.columns == 1) {
-                visible.forEachIndexed { index, spool ->
-                    SpoolRow(
-                        spool = spool,
-                        detailAction = openSpoolAction(context, spool.id),
-                        logAction = logSpoolAction(context, spool.id),
-                        dense = spec.dense,
-                        palette = palette,
-                        topPadding = if (index > 0) spec.rowGap else 0.dp,
-                        modifier = GlanceModifier.fillMaxWidth(),
-                    )
-                }
+            if (summary.spools.isEmpty()) {
+                EmptyShelf(
+                    openInventory = openInventory,
+                    dense = spec.dense,
+                    palette = palette,
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                )
             } else {
-                val rowCount = (visible.size + spec.columns - 1) / spec.columns
-                repeat(rowCount) { rowIndex ->
-                    Row(
-                        modifier =
-                            GlanceModifier
-                                .fillMaxWidth()
-                                .padding(top = if (rowIndex > 0) spec.rowGap else 0.dp),
-                    ) {
-                        repeat(spec.columns) { columnIndex ->
-                            if (columnIndex > 0) Spacer(modifier = GlanceModifier.width(spec.columnGap))
-                            val spool = visible.getOrNull(rowIndex * spec.columns + columnIndex)
-                            if (spool == null) {
-                                Spacer(modifier = GlanceModifier.defaultWeight())
-                            } else {
-                                SpoolRow(
-                                    spool = spool,
-                                    detailAction = openSpoolAction(context, spool.id),
-                                    logAction = logSpoolAction(context, spool.id),
-                                    dense = spec.dense,
-                                    palette = palette,
-                                    modifier = GlanceModifier.defaultWeight(),
-                                )
+                if (spec.columns == 1) {
+                    if (visible.size == 1) {
+                        Spacer(modifier = GlanceModifier.defaultWeight())
+                    }
+                    visible.forEachIndexed { index, spool ->
+                        SpoolRow(
+                            spool = spool,
+                            detailAction = openSpoolAction(context, spool.id),
+                            logAction = logSpoolAction(context, spool.id),
+                            dense = spec.dense,
+                            rowHeight = spec.rowHeight,
+                            buttonSize = spec.buttonSize,
+                            touchWidth = spec.touchWidth,
+                            palette = palette,
+                            topPadding = if (index > 0) spec.rowGap else 0.dp,
+                            modifier = GlanceModifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    val rowCount = (visible.size + spec.columns - 1) / spec.columns
+                    repeat(rowCount) { rowIndex ->
+                        Row(
+                            modifier =
+                                GlanceModifier
+                                    .fillMaxWidth()
+                                    .padding(top = if (rowIndex > 0) spec.rowGap else 0.dp),
+                        ) {
+                            repeat(spec.columns) { columnIndex ->
+                                if (columnIndex > 0) Spacer(modifier = GlanceModifier.width(spec.columnGap))
+                                val spool = visible.getOrNull(rowIndex * spec.columns + columnIndex)
+                                if (spool == null) {
+                                    Spacer(modifier = GlanceModifier.defaultWeight())
+                                } else {
+                                    SpoolRow(
+                                        spool = spool,
+                                        detailAction = openSpoolAction(context, spool.id),
+                                        logAction = logSpoolAction(context, spool.id),
+                                        dense = spec.dense,
+                                        rowHeight = spec.rowHeight,
+                                        buttonSize = spec.buttonSize,
+                                        touchWidth = spec.touchWidth,
+                                        palette = palette,
+                                        modifier = GlanceModifier.defaultWeight(),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-            if (extra > 0) {
-                Spacer(modifier = GlanceModifier.defaultWeight())
-                MoreFooter(extraCount = extra, openInventory = openInventory, palette = palette)
-            } else {
-                Spacer(modifier = GlanceModifier.defaultWeight())
-                ShelfFooter(openInventory = openInventory, palette = palette)
+                if (extra > 0) {
+                    Spacer(modifier = GlanceModifier.defaultWeight())
+                    MoreFooter(extraCount = extra, openInventory = openInventory, palette = palette)
+                } else {
+                    Spacer(modifier = GlanceModifier.defaultWeight())
+                    ShelfFooter(openInventory = openInventory, palette = palette)
+                }
             }
         }
     }
@@ -404,6 +449,7 @@ private fun WidgetHeader(
             maxLines = 1,
         )
         if (statusText.isNotEmpty()) {
+            Spacer(modifier = GlanceModifier.width(8.dp))
             Text(
                 text = statusText,
                 style =
@@ -520,17 +566,19 @@ private fun SpoolRow(
     detailAction: Action,
     logAction: Action,
     dense: Boolean,
+    rowHeight: Dp,
+    buttonSize: Dp,
+    touchWidth: Dp,
     topPadding: Dp = 0.dp,
     modifier: GlanceModifier = GlanceModifier,
     palette: WidgetPalette,
 ) {
     val context = LocalContext.current
     val metaColor = if (spool.lowStock) palette.warning else palette.muted
-    val rowPadding = if (dense) 2.dp else 3.dp
+    val rowPadding = if (dense) 1.dp else 2.dp
     val parsedArgb = parseHexColor(spool.colorHex)
     val swatchColor = parsedArgb?.let { Color(it) } ?: palette.line
     val showRim = parsedArgb != null && needsSwatchRim(parsedArgb)
-    val buttonSize = if (dense) 28.dp else 32.dp
 
     Row(
         modifier = modifier.padding(top = topPadding),
@@ -583,11 +631,11 @@ private fun SpoolRow(
         Box(
             modifier =
                 GlanceModifier
-                    .width(48.dp)
-                    .height(48.dp)
+                    .width(touchWidth)
+                    .height(rowHeight)
                     .clickable(logAction)
                     .semantics { contentDescription = context.getString(R.string.widget_log_print_description, spool.name) },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.CenterEnd,
         ) {
             Box(
                 modifier =
