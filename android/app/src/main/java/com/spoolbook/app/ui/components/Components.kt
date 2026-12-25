@@ -518,8 +518,8 @@ fun SurfaceCard(
 @Composable
 fun MessageBanner(
     message: String,
-    isError: Boolean = false,
     modifier: Modifier = Modifier,
+    isError: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(

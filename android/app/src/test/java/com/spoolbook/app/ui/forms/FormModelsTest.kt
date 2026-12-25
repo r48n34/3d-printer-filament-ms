@@ -13,10 +13,57 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 class FormModelsTest {
     private val created = Instant.parse("2026-01-01T00:00:00Z")
+
+    @Test
+    fun noteEditsPreserveExactTimesDuringRepeatedHour() {
+        val zone = ZoneId.of("America/New_York")
+        val time = Instant.parse("2026-11-01T06:30:42.123Z")
+        val print =
+            PrintRecord(
+                id = "p",
+                spoolId = "s",
+                projectName = "Part",
+                quantity = 1,
+                gramsPerItem = 10.0,
+                printedAt = time,
+                createdAt = time,
+                updatedAt = time,
+            )
+        val adjustment =
+            AdjustmentRecord(
+                id = "a",
+                spoolId = "s",
+                kind = AdjustmentKind.SET,
+                amountG = 10.0,
+                reason = "Count",
+                adjustedAt = time,
+                createdAt = time,
+                updatedAt = time,
+            )
+        val draft = print.toDraft(zone).copy(notes = "Edited")
+        assertEquals(time, draft.toPrint(print, time, "unused", zone).printedAt)
+        assertEquals(
+            time,
+            adjustment
+                .toDraft(zone)
+                .copy(notes = "Edited")
+                .toAdjustment(adjustment, time, "unused", zone)
+                .adjustedAt,
+        )
+        assertEquals(Instant.parse("2026-11-01T07:30:00Z"), draft.copy(hour = 2).toPrint(print, time, "unused", zone).printedAt)
+    }
+
+    @Test
+    fun numericDraftsRoundTripWithoutScientificNotation() {
+        for (value in listOf(0.00001, 0.001, 12.50, 10000000.25, 1000000000.0)) {
+            assertEquals(value, parseDecimalInput(formatNumberForInput(value)))
+        }
+    }
 
     @Test
     fun numericBoundsRejectValuesThatCanOverflowLedgerMath() {

@@ -9,7 +9,7 @@
     <string name="cancel">Cancel</string>
     <string name="done">Done</string>
     <string name="close">Close</string>
-    <string name="selected">Selected</string>
+    <string name="option_selected">Selected</string>
     <string name="clear">Clear</string>
     <string name="saving">Saving…</string>
     <string name="settings_language_section">Language</string>
@@ -74,9 +74,8 @@
     <string name="actual_remaining">Actual remaining weight (g)</string>
     <string name="added_filament">Added filament</string>
     <string name="removed_filament">Removed filament</string>
-    <string name="balance_recounted">Balance recounted</string>
+    <string name="balance_recounted">Balance recounted to %1$s</string>
     <string name="stock_adjustment">Stock adjustment</string>
-    <string name="per_item">%1$s per item</string>
     <string name="print_detail">%1$d × %2$s per item</string>
     <string name="save_print_failed">Couldn’t save this print. Please try again.</string>
     <string name="save_adjustment_failed">Couldn’t save this adjustment. Please try again.</string>
@@ -140,7 +139,10 @@
     <string name="clear_filters">Clear filters</string>
     <string name="reload_latest">Reload latest</string>
     <string name="clear_search">Clear search</string>
-    <string name="filters_active">Filters, %1$d active</string>
+    <plurals name="filters_active">
+        <item quantity="one">Filters, %1$d active</item>
+        <item quantity="other">Filters, %1$d active</item>
+    </plurals>
     <string name="status">Status</string>
     <string name="material">Material</string>
     <string name="all_materials">All materials</string>
@@ -165,10 +167,22 @@
     <string name="widget_tap_add">Tap to add one</string>
     <string name="widget_open_shelf">Open shelf →</string>
     <string name="widget_low">Low</string>
-    <string name="widget_low_count">%1$d low</string>
-    <string name="widget_active_count">%1$d active</string>
-    <string name="widget_more">+%1$d more · Open shelf →</string>
-    <string name="widget_more_description">+%1$d more spools. Open inventory</string>
+    <plurals name="widget_low_count">
+        <item quantity="one">%1$d low</item>
+        <item quantity="other">%1$d low</item>
+    </plurals>
+    <plurals name="widget_active_count">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <plurals name="widget_more">
+        <item quantity="one">+%1$d more · Open shelf →</item>
+        <item quantity="other">+%1$d more · Open shelf →</item>
+    </plurals>
+    <plurals name="widget_more_description">
+        <item quantity="one">+%1$d more spool. Open inventory</item>
+        <item quantity="other">+%1$d more spools. Open inventory</item>
+    </plurals>
     <string name="widget_open_spool_description">Open %1$s. %2$s, %3$s</string>
     <string name="widget_open_spool_low_description">Open %1$s. %2$s, %3$s. Low stock</string>
     <string name="widget_log_print_description">Log print for %1$s</string>

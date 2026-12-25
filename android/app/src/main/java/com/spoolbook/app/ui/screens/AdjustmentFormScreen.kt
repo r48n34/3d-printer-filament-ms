@@ -35,7 +35,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spoolbook.app.R
 import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.AdjustmentRecord
@@ -73,10 +73,10 @@ import com.spoolbook.app.ui.components.SectionLabel
 import com.spoolbook.app.ui.components.SpoolPickerDialog
 import com.spoolbook.app.ui.components.SpoolbookTextField
 import com.spoolbook.app.ui.components.SurfaceCard
+import com.spoolbook.app.ui.components.amountLabel
+import com.spoolbook.app.ui.components.kindLabel
 import com.spoolbook.app.ui.forms.AdjustmentDraft
 import com.spoolbook.app.ui.forms.AdjustmentDraftSaver
-import com.spoolbook.app.ui.forms.amountLabel
-import com.spoolbook.app.ui.forms.kindLabel
 import com.spoolbook.app.ui.forms.localDateTimeToInstant
 import com.spoolbook.app.ui.forms.nowDraft
 import com.spoolbook.app.ui.forms.parseDecimalInput
@@ -96,8 +96,9 @@ fun AdjustmentFormScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
 ) {
-    val snapshot by viewModel.inventory.collectAsState()
+    val snapshot by viewModel.inventory.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val saveFailure = stringResource(R.string.save_adjustment_failed)
     var saving by remember { mutableStateOf(false) }
     var attemptedSave by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
@@ -156,11 +157,9 @@ fun AdjustmentFormScreen(
     val remainingById = current.remainingBySpoolId
     val selectableSpools =
         remember(current.spools, existing?.spoolId) {
-            current.spools
-                .filter { it.archivedAt == null || it.id == existing?.spoolId }
-                .sortedBy { it.name.lowercase() }
+            current.spoolsByName.filter { it.archivedAt == null || it.id == existing?.spoolId }
         }
-    val selectedSpool = current.spools.firstOrNull { it.id == draft.spoolId }
+    val selectedSpool = current.spoolsById[draft.spoolId]
     val parsedAmount = parseDecimalInput(draft.amountG)
     val amountValid =
         parsedAmount != null &&
@@ -195,7 +194,7 @@ fun AdjustmentFormScreen(
                                 kind = kind,
                                 amountG = amount,
                                 reason = draft.reason.ifBlank { "Preview" },
-                                adjustedAt = localDateTimeToInstant(draft.date, draft.hour, draft.minute),
+                                adjustedAt = localDateTimeToInstant(draft.date, draft.hour, draft.minute, original = existing?.adjustedAt),
                                 createdAt = existing?.createdAt ?: draft.createdAt ?: now,
                                 updatedAt = now,
                             )
@@ -239,7 +238,7 @@ fun AdjustmentFormScreen(
             val result = viewModel.saveAdjustment(draft, adjustmentId)
             saving = false
             result.onSuccess { onSaved() }.onFailure {
-                serverError = it.message ?: "Couldn't save this adjustment. Please try again."
+                serverError = it.message ?: saveFailure
                 conflict = it is InventoryConflictException
             }
         }

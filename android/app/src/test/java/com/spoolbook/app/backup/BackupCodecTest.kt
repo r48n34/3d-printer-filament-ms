@@ -77,6 +77,22 @@ class BackupCodecTest {
     private fun invalidMessage(source: String): String = (BackupCodec.parse(source) as BackupParseResult.Invalid).message
 
     @Test
+    fun backupLimitCountsDecodedCharactersAcrossBufferBoundaries() {
+        val text = "線材".repeat(9000)
+        assertTrue(text.toByteArray().size > text.length)
+        assertEquals(text, text.byteInputStream().bufferedReader().use { it.readBackupText(text.length) })
+        assertEquals(null, text.reader().readBackupText(text.length - 1))
+    }
+
+    @Test
+    fun oversizedExportFailsBeforeWritingAnUnrestorableBackup() {
+        val snapshot = validResult().snapshot
+        val spool = snapshot.spools.first().copy(notes = "x".repeat(MAX_BACKUP_CHARACTERS))
+        val result = runCatching { BackupCodec.encode(InventorySnapshot(listOf(spool), emptyList(), emptyList()), exportedAt) }
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test
     fun parsesVersionOneWebBackup() {
         val parsed = validResult()
         assertEquals(

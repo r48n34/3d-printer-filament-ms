@@ -5,11 +5,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.spoolbook.app.data.InventoryRepository
-import com.spoolbook.app.domain.timestampForFilename
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.Reader
-import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 
 sealed interface BackupReadResult {
@@ -44,7 +41,7 @@ class BackupManager(
                     writer.write(contents)
                     writer.flush()
                 }
-                Result.success("spoolbook-backup-${timestampForFilename(exportedAt, ZoneId.systemDefault())}.json")
+                Result.success(displayName(uri))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -57,16 +54,12 @@ class BackupManager(
             try {
                 val filename = displayName(uri)
                 val tooLarge = "This backup is too large to import."
-                resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst() && !cursor.isNull(0) && cursor.getLong(0) > MAX_BACKUP_CHARACTERS) {
-                        return@withContext BackupReadResult.Failed(tooLarge)
-                    }
-                }
+                // Provider metadata counts bytes. Enforce the character limit while decoding UTF-8.
                 val stream =
                     resolver.openInputStream(uri)
                         ?: return@withContext BackupReadResult.Failed("The selected file could not be opened.")
                 val text =
-                    stream.bufferedReader(Charsets.UTF_8).use { reader -> readLimited(reader) }
+                    stream.bufferedReader(Charsets.UTF_8).use { reader -> reader.readBackupText() }
                         ?: return@withContext BackupReadResult.Failed(tooLarge)
                 when (val parsed = BackupCodec.parse(text)) {
                     is BackupParseResult.Invalid -> BackupReadResult.Failed(parsed.message)
@@ -92,25 +85,20 @@ class BackupManager(
         }
 
     private fun displayName(uri: Uri): String {
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst() && !cursor.isNull(0)) {
-                cursor.getString(0)?.takeIf { it.isNotBlank() }?.let { return it }
+        try {
+            val cursor = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            try {
+                if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
+                    cursor.getString(0)?.takeIf { it.isNotBlank() }?.let { return it }
+                }
+            } finally {
+                cursor?.close()
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Some document providers allow stream access without metadata access.
         }
         return uri.lastPathSegment?.substringAfterLast('/') ?: "backup.json"
-    }
-
-    private fun readLimited(reader: Reader): String? {
-        val builder = StringBuilder()
-        val buffer = CharArray(16_384)
-        var total = 0
-        while (true) {
-            val count = reader.read(buffer)
-            if (count < 0) break
-            total += count
-            if (total > MAX_BACKUP_CHARACTERS) return null
-            builder.append(buffer, 0, count)
-        }
-        return builder.toString()
     }
 }

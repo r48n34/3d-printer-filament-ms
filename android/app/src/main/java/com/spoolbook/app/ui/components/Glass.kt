@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -254,7 +255,7 @@ fun CompactFilterButton(
     val colors = MaterialTheme.colorScheme
     val description =
         if (activeCount > 0) {
-            stringResource(R.string.filters_active, activeCount)
+            pluralStringResource(R.plurals.filters_active, activeCount, activeCount)
         } else {
             stringResource(R.string.filters)
         }

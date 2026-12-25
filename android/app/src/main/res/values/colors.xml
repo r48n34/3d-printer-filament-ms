@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_ink">#17202A</color>
     <color name="brand_paper">#F5F6F8</color>
     <color name="brand_accent">#2556D8</color>
     <!-- Widget glacier glass: cool frost, blue-white refraction, then a mint lower wash. -->

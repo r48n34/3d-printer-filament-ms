@@ -1,7 +1,6 @@
 package com.spoolbook.app
 
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Window
@@ -17,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -111,7 +111,7 @@ private fun applyWindowAppearance(
     window: Window,
     darkTheme: Boolean,
 ) {
-    window.setBackgroundDrawable(ColorDrawable(if (darkTheme) 0xFF0E131B.toInt() else 0xFFF5F6F8.toInt()))
+    window.setBackgroundDrawable((if (darkTheme) 0xFF0E131B.toInt() else 0xFFF5F6F8.toInt()).toDrawable())
     WindowCompat.getInsetsController(window, window.decorView).run {
         isAppearanceLightStatusBars = !darkTheme
         isAppearanceLightNavigationBars = !darkTheme

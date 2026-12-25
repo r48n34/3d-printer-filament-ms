@@ -1,6 +1,7 @@
 package com.spoolbook.app.settings
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,9 +21,7 @@ class ThemePreferences(
 
     fun setTheme(value: AppTheme) {
         if (_theme.value == value) return
-        // Commit before requesting the worker: the widget renderer may start in
-        // another process and must never read the previous theme from disk.
-        preferences.edit().putString(KEY_THEME, value.storageValue).commit()
+        preferences.edit { putString(KEY_THEME, value.storageValue) }
         _theme.value = value
         onChanged()
     }

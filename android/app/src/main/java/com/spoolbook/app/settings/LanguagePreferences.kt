@@ -1,6 +1,7 @@
 package com.spoolbook.app.settings
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,7 @@ class LanguagePreferences(
 
     fun setLanguage(value: AppLanguage) {
         if (_language.value == value) return
-        preferences.edit().putString(KEY_LANGUAGE, value.storageValue).commit()
+        preferences.edit { putString(KEY_LANGUAGE, value.storageValue) }
         _language.value = value
         onChanged()
     }

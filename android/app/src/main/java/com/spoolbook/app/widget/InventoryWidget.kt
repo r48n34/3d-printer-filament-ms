@@ -8,6 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,11 @@ class InventoryWidget : GlanceAppWidget() {
                     configuration.setLocale(Locale.forLanguageTag(language.languageTag ?: "en"))
                     context.createConfigurationContext(configuration)
                 }
-            CompositionLocalProvider(LocalContext provides localizedContext) {
+            // Glance has its own context. Keep plural resources on the same widget locale.
+            CompositionLocalProvider(
+                LocalContext provides localizedContext,
+                LocalResources provides localizedContext.resources,
+            ) {
                 WidgetContent(summary, palette)
             }
         }
@@ -356,6 +361,7 @@ private fun WidgetHeader(
     palette: WidgetPalette,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val first = summary.spools.firstOrNull()
     val statusText: String
     val statusColor: Color
@@ -369,11 +375,11 @@ private fun WidgetHeader(
             statusColor = palette.warning
         }
         summary.lowStockCount > 0 && !compact -> {
-            statusText = context.getString(R.string.widget_low_count, summary.lowStockCount)
+            statusText = resources.getQuantityString(R.plurals.widget_low_count, summary.lowStockCount, summary.lowStockCount)
             statusColor = palette.warning
         }
         else -> {
-            statusText = context.getString(R.string.widget_active_count, summary.activeCount)
+            statusText = resources.getQuantityString(R.plurals.widget_active_count, summary.activeCount, summary.activeCount)
             statusColor = palette.muted
         }
     }
@@ -458,15 +464,17 @@ private fun MoreFooter(
     openInventory: Action,
     palette: WidgetPalette,
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     Text(
-        text = context.getString(R.string.widget_more, extraCount),
+        text = resources.getQuantityString(R.plurals.widget_more, extraCount, extraCount),
         modifier =
             GlanceModifier
                 .fillMaxWidth()
                 .clickable(openInventory)
-                .semantics { contentDescription = context.getString(R.string.widget_more_description, extraCount) }
-                .padding(top = 2.dp),
+                .semantics {
+                    contentDescription =
+                        resources.getQuantityString(R.plurals.widget_more_description, extraCount, extraCount)
+                }.padding(top = 2.dp),
         style =
             TextStyle(
                 color = ColorProvider(palette.muted),

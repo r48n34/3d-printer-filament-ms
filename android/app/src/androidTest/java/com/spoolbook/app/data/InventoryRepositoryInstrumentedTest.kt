@@ -17,7 +17,11 @@ import com.spoolbook.app.ui.forms.toPrint
 import com.spoolbook.app.ui.forms.toSpool
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,6 +54,61 @@ class InventoryRepositoryInstrumentedTest {
     fun closeDatabase() {
         database.close()
     }
+
+    @Test
+    fun inventoryEmitsWholeSnapshotsDuringReplacement() =
+        runBlocking {
+            val before = InventorySnapshot(listOf(spool("old", "PLA")), listOf(print("p", "old")), emptyList())
+            val after = InventorySnapshot(listOf(spool("new", "PETG")), emptyList(), listOf(adjustment("a", "new", AdjustmentKind.ADD)))
+            repository.replaceAll(before)
+            val emissions =
+                withTimeout(10_000) {
+                    repository.inventory
+                        .onEach { if (it == before) repository.replaceAll(after) }
+                        .take(2)
+                        .toList()
+                }
+            assertEquals(listOf(before, after), emissions)
+        }
+
+    @Test
+    fun restoringMatchingIdsInvalidatesOldConfirmations() =
+        runBlocking {
+            val original =
+                InventorySnapshot(
+                    listOf(spool("s", "PLA")),
+                    listOf(print("p", "s")),
+                    listOf(adjustment("a", "s", AdjustmentKind.SET)),
+                )
+            repository.replaceAll(original)
+            repository.replaceAll(original)
+            val restored = repository.snapshot()
+            assertEquals(2L, restored.spools.single().revision)
+            assertEquals(2L, restored.prints.single().revision)
+            assertEquals(2L, restored.adjustments.single().revision)
+            try {
+                repository.deleteSpool("s", 1L)
+                fail("A confirmation from before restore must not cascade-delete the restored inventory")
+            } catch (_: InventoryConflictException) {
+                assertEquals(restored, repository.snapshot())
+            }
+        }
+
+    @Test
+    fun changedCreateRetryCannotOverwriteCommittedPrint() =
+        runBlocking {
+            repository.saveSpool(spool("s", "PLA"))
+            val record = print("p", "s")
+            repository.savePrint(record, expectNew = true)
+            repository.savePrint(record, expectNew = true)
+            try {
+                repository.savePrint(record.copy(quantity = record.quantity + 1), expectNew = true)
+                fail("A changed retry must be an explicit edit")
+            } catch (_: InventoryConflictException) {
+                assertEquals(record.quantity, repository.findPrint("p")!!.quantity)
+                assertEquals(2, mutations)
+            }
+        }
 
     @Test
     fun deletingSpoolCascadesToPrintsAndAdjustments() =

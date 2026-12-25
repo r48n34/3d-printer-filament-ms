@@ -30,7 +30,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spoolbook.app.backup.preview
 import com.spoolbook.app.settings.AppTheme
 import com.spoolbook.app.ui.InventoryViewModel
@@ -65,8 +65,8 @@ fun BackupScreen(
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val snapshot by viewModel.inventory.collectAsState()
-    val backupState by viewModel.backupUiState.collectAsState()
+    val snapshot by viewModel.inventory.collectAsStateWithLifecycle()
+    val backupState by viewModel.backupUiState.collectAsStateWithLifecycle()
     val exporting = backupState.exporting
     val reading = backupState.reading
     val restoring = backupState.restoring

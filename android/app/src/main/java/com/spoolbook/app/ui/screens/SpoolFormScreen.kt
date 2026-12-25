@@ -32,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spoolbook.app.R
 import com.spoolbook.app.domain.FilamentMaterial
 import com.spoolbook.app.domain.InventoryConflictException
@@ -77,8 +77,9 @@ fun SpoolFormScreen(
     onSaved: () -> Unit,
     onDeleted: () -> Unit,
 ) {
-    val snapshot by viewModel.inventory.collectAsState()
+    val snapshot by viewModel.inventory.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val saveFailure = stringResource(R.string.save_spool_failed)
     var saving by remember { mutableStateOf(false) }
     var attemptedSave by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
@@ -92,7 +93,7 @@ fun SpoolFormScreen(
         LoadingScreen()
         return
     }
-    val existing = spoolId?.let { id -> current.spools.firstOrNull { it.id == id } }
+    val existing = spoolId?.let { current.spoolsById[it] }
     if (editing && existing == null) {
         Scaffold(
             containerColor = Color.Transparent,
@@ -123,7 +124,7 @@ fun SpoolFormScreen(
     val materialChoices: List<FilamentMaterial?> = listOf(null) + FilamentMaterial.entries
 
     fun reloadLatest() {
-        val latest = spoolId?.let { id -> current.spools.firstOrNull { it.id == id } } ?: return
+        val latest = spoolId?.let { current.spoolsById[it] } ?: return
         val fresh = latest.toDraft()
         draft = fresh
         baselineDraft = fresh
@@ -142,7 +143,7 @@ fun SpoolFormScreen(
             val result = viewModel.saveSpool(draft, spoolId)
             saving = false
             result.onSuccess { onSaved() }.onFailure {
-                serverError = it.message ?: "Couldn’t save this spool. Please try again."
+                serverError = it.message ?: saveFailure
                 conflict = it is InventoryConflictException
             }
         }

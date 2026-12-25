@@ -9,7 +9,7 @@
     <string name="cancel">取消</string>
     <string name="done">完成</string>
     <string name="close">关闭</string>
-    <string name="selected">已选择</string>
+    <string name="option_selected">已选择</string>
     <string name="clear">清除</string>
     <string name="saving">正在保存…</string>
     <string name="settings_language_section">语言</string>
@@ -74,9 +74,8 @@
     <string name="actual_remaining">实际剩余重量（克）</string>
     <string name="added_filament">已添加线材</string>
     <string name="removed_filament">已移除线材</string>
-    <string name="balance_recounted">已重新盘点</string>
+    <string name="balance_recounted">已重新盘点为 %1$s</string>
     <string name="stock_adjustment">库存调整</string>
-    <string name="per_item">每件 %1$s</string>
     <string name="print_detail">%1$d × 每件 %2$s</string>
     <string name="save_print_failed">无法保存此打印，请再试一次。</string>
     <string name="save_adjustment_failed">无法保存此调整，请再试一次。</string>
@@ -140,7 +139,9 @@
     <string name="clear_filters">清除筛选</string>
     <string name="reload_latest">重新加载最新内容</string>
     <string name="clear_search">清除搜索</string>
-    <string name="filters_active">筛选，已启用 %1$d 项</string>
+    <plurals name="filters_active">
+        <item quantity="other">筛选，已启用 %1$d 项</item>
+    </plurals>
     <string name="status">状态</string>
     <string name="material">材质</string>
     <string name="all_materials">所有材质</string>
@@ -165,10 +166,18 @@
     <string name="widget_tap_add">点按添加</string>
     <string name="widget_open_shelf">打开线材架 →</string>
     <string name="widget_low">偏低</string>
-    <string name="widget_low_count">%1$d 卷偏低</string>
-    <string name="widget_active_count">%1$d 卷使用中</string>
-    <string name="widget_more">还有 %1$d 卷 · 打开线材架 →</string>
-    <string name="widget_more_description">还有 %1$d 卷线材，打开线材架</string>
+    <plurals name="widget_low_count">
+        <item quantity="other">%1$d 卷偏低</item>
+    </plurals>
+    <plurals name="widget_active_count">
+        <item quantity="other">%1$d 卷使用中</item>
+    </plurals>
+    <plurals name="widget_more">
+        <item quantity="other">还有 %1$d 卷 · 打开线材架 →</item>
+    </plurals>
+    <plurals name="widget_more_description">
+        <item quantity="other">还有 %1$d 卷线材，打开线材架</item>
+    </plurals>
     <string name="widget_open_spool_description">打开 %1$s，剩余 %2$s，%3$s</string>
     <string name="widget_open_spool_low_description">打开 %1$s，剩余 %2$s，%3$s。库存偏低</string>
     <string name="widget_log_print_description">为 %1$s 记录打印</string>

@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.spoolbook.app.R
 import com.spoolbook.app.domain.Spool
 import com.spoolbook.app.domain.effectiveMaterial
 import com.spoolbook.app.domain.formatGramsCompact
@@ -188,7 +190,7 @@ fun SpoolPickerDialog(
                 ) {
                     Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close")
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -245,7 +247,7 @@ fun SpoolPickerDialog(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Check,
-                                            contentDescription = "Selected",
+                                            contentDescription = stringResource(R.string.option_selected),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
@@ -290,7 +292,7 @@ fun OptionPickerDialog(
                 ) {
                     Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close")
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -312,7 +314,11 @@ fun OptionPickerDialog(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                             if (selected) {
-                                Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = stringResource(R.string.option_selected),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
                             }
                         }
                     }
@@ -355,7 +361,7 @@ fun ConfirmDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
         shape = RoundedCornerShape(16.dp),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -391,10 +397,10 @@ fun DatePickerField(
                         onDateSelected(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     showPicker = false
-                }) { Text("Done") }
+                }) { Text(stringResource(R.string.done)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showPicker = false }) { Text(stringResource(R.string.cancel)) }
             },
             colors =
                 androidx.compose.material3.DatePickerDefaults.colors(
@@ -437,10 +443,10 @@ fun OptionalDatePickerField(
                         onDateSelected(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     showPicker = false
-                }) { Text("Done") }
+                }) { Text(stringResource(R.string.done)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showPicker = false }) { Text(stringResource(R.string.cancel)) }
             },
             colors =
                 androidx.compose.material3.DatePickerDefaults.colors(
@@ -485,12 +491,12 @@ fun TimePickerField(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = { showPicker = false }) { Text("Cancel") }
+                        TextButton(onClick = { showPicker = false }) { Text(stringResource(R.string.cancel)) }
                         Spacer(Modifier.width(6.dp))
                         TextButton(onClick = {
                             onTimeSelected(state.hour, state.minute)
                             showPicker = false
-                        }) { Text("Done") }
+                        }) { Text(stringResource(R.string.done)) }
                     }
                 }
             }
@@ -509,13 +515,13 @@ fun DateTimeFields(
 ) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         DatePickerField(
-            label = "Date",
+            label = stringResource(R.string.date),
             date = date,
             onDateSelected = onDateSelected,
             modifier = Modifier.weight(1.25f),
         )
         TimePickerField(
-            label = "Time",
+            label = stringResource(R.string.time),
             hour = hour,
             minute = minute,
             onTimeSelected = onTimeSelected,

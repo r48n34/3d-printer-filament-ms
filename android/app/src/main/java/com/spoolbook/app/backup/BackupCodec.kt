@@ -8,6 +8,7 @@ import com.spoolbook.app.domain.InventoryLimits
 import com.spoolbook.app.domain.PrintRecord
 import com.spoolbook.app.domain.Spool
 import com.spoolbook.app.domain.validationError
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -124,6 +125,7 @@ object BackupCodec {
             "The backup contains history for a missing spool.",
         )
 
+    @OptIn(ExperimentalSerializationApi::class)
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -193,7 +195,9 @@ object BackupCodec {
                         )
                     },
             )
-        return json.encodeToString(dto)
+        val text = json.encodeToString(dto)
+        require(text.length <= MAX_BACKUP_CHARACTERS) { "This inventory exceeds the backup import limit." }
+        return text
     }
 
     fun parse(source: String): BackupParseResult {

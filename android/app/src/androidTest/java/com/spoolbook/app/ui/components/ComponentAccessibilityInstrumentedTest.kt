@@ -1,7 +1,10 @@
 package com.spoolbook.app.ui.components
 
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,17 +27,53 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.spoolbook.app.R
+import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.ui.theme.SpoolbookTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class ComponentAccessibilityInstrumentedTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun printAndRecountDetailsIncludeFormattedWeights() {
+        compose.setContent {
+            Text(formatPrintDetail(2, 13.5))
+            Text(adjustmentKindLabel(AdjustmentKind.SET, 40.5))
+        }
+        compose.onNodeWithText("2 × 13.50 g per item").assertExists()
+        compose.onNodeWithText("Balance recounted to 40.50 g").assertExists()
+    }
+
+    @Test
+    fun widgetAnnouncesHiddenSpoolsInEachSupportedLanguage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        fun description(
+            tag: String,
+            count: Int,
+        ): String {
+            val configuration = Configuration(context.resources.configuration)
+            configuration.setLocale(Locale.forLanguageTag(tag))
+            return context
+                .createConfigurationContext(configuration)
+                .resources
+                .getQuantityString(R.plurals.widget_more_description, count, count)
+        }
+        assertEquals("+1 more spool. Open inventory", description("en", 1))
+        assertEquals("+2 more spools. Open inventory", description("en", 2))
+        assertEquals("ほか 2 本のスプール。棚を開く", description("ja", 2))
+        assertEquals("还有 2 卷线材，打开线材架", description("zh-CN", 2))
+        assertEquals("還有 2 捲線材，開啟線材架", description("zh-TW", 2))
+    }
 
     @Test
     fun filterChipsExposeSelectionAndAFullSizeTarget() {

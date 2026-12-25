@@ -16,7 +16,7 @@ import com.spoolbook.app.domain.PrintRecord
 import com.spoolbook.app.domain.Spool
 import com.spoolbook.app.domain.validationError
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -142,10 +142,13 @@ class InventoryRepository(
     val spools: Flow<List<Spool>> = spoolDao.observeAll().map { rows -> rows.map { it.toDomain() } }
     val prints: Flow<List<PrintRecord>> = printDao.observeAll().map { rows -> rows.map { it.toDomain() } }
     val adjustments: Flow<List<AdjustmentRecord>> = adjustmentDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    // A cascade or restore changes several tables in one commit. Read them together.
     val inventory: Flow<InventorySnapshot> =
-        combine(spools, prints, adjustments) { s, p, a ->
-            InventorySnapshot(s, p, a)
-        }
+        database.invalidationTracker
+            .createFlow("spools", "prints", "adjustments")
+            .conflate()
+            .map { snapshot() }
 
     fun newId(): String = newId.invoke()
 
@@ -178,10 +181,9 @@ class InventoryRepository(
                     spoolDao.upsert(spool.copy(updatedAt = instant, revision = 1).toEntity())
                     mutated = true
                 } else {
-                    if (expectNew == true && current.createdAt != spool.createdAt) conflict()
                     if (current.createdAt != spool.createdAt) conflict()
                     if (spool.copy(updatedAt = current.updatedAt, revision = current.revision) == current) return@withTransaction
-                    if (spool.revision != current.revision) conflict()
+                    if (expectNew == true || spool.revision != current.revision) conflict()
                     spoolDao.upsert(
                         spool.copy(createdAt = current.createdAt, updatedAt = instant, revision = current.revision + 1).toEntity(),
                     )
@@ -256,10 +258,9 @@ class InventoryRepository(
                     printDao.upsert(print.copy(createdAt = print.createdAt, updatedAt = instant, revision = 1).toEntity())
                     mutated = true
                 } else {
-                    if (expectNew == true && current.createdAt != print.createdAt) conflict()
                     if (current.createdAt != print.createdAt) conflict()
                     if (print.copy(updatedAt = current.updatedAt, revision = current.revision) == current) return@withTransaction
-                    if (print.revision != current.revision) conflict()
+                    if (expectNew == true || print.revision != current.revision) conflict()
                     if (target.archivedAt != null && target.id != current.spoolId) {
                         error("Restore this archived spool before logging to it.")
                     }
@@ -308,12 +309,11 @@ class InventoryRepository(
                     adjustmentDao.upsert(adjustment.copy(updatedAt = instant, revision = 1).toEntity())
                     mutated = true
                 } else {
-                    if (expectNew == true && current.createdAt != adjustment.createdAt) conflict()
                     if (current.createdAt != adjustment.createdAt) conflict()
                     if (adjustment.copy(updatedAt = current.updatedAt, revision = current.revision) == current) {
                         return@withTransaction
                     }
-                    if (adjustment.revision != current.revision) conflict()
+                    if (expectNew == true || adjustment.revision != current.revision) conflict()
                     if (target.archivedAt != null && target.id != current.spoolId) {
                         error("Restore this archived spool before adjusting it.")
                     }
@@ -390,12 +390,16 @@ class InventoryRepository(
         snapshot.validationError()?.let { throw IllegalArgumentException(it) }
         writeMutex.withLock {
             database.withTransaction {
+                // Backup v1 omits revisions. Invalidate open editors and confirmations for reused IDs.
+                val spoolRevisions = spoolDao.revisions()
+                val printRevisions = printDao.revisions()
+                val adjustmentRevisions = adjustmentDao.revisions()
                 adjustmentDao.deleteAll()
                 printDao.deleteAll()
                 spoolDao.deleteAll()
-                spoolDao.insertAll(snapshot.spools.map { it.copy(revision = 1).toEntity() })
-                printDao.insertAll(snapshot.prints.map { it.copy(revision = 1).toEntity() })
-                adjustmentDao.insertAll(snapshot.adjustments.map { it.copy(revision = 1).toEntity() })
+                spoolDao.insertAll(snapshot.spools.map { it.copy(revision = (spoolRevisions[it.id] ?: 0L) + 1).toEntity() })
+                printDao.insertAll(snapshot.prints.map { it.copy(revision = (printRevisions[it.id] ?: 0L) + 1).toEntity() })
+                adjustmentDao.insertAll(snapshot.adjustments.map { it.copy(revision = (adjustmentRevisions[it.id] ?: 0L) + 1).toEntity() })
             }
         }
         onMutation()

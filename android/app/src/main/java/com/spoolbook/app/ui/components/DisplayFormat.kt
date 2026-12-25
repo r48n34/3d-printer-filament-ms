@@ -1,5 +1,8 @@
 package com.spoolbook.app.ui.components
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.spoolbook.app.R
 import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.formatGramsCompact
 import java.time.Instant
@@ -39,20 +42,41 @@ fun formatSignedGrams(effectG: Double): String {
 
 fun formatPrintUsage(totalG: Double): String = "−${formatGramsCompact(totalG)}"
 
+@Composable
 fun formatPrintDetail(
     quantity: Int,
     gramsPerItem: Double,
-): String = "$quantity × ${formatGramsCompact(gramsPerItem)} per item"
+): String = stringResource(R.string.print_detail, quantity, formatGramsCompact(gramsPerItem))
 
 fun countLabel(
     count: Int,
     singular: String,
 ): String = "$count ${if (count == 1) singular else "${singular}s"}"
 
-fun adjustmentKindLabel(kind: AdjustmentKind?): String =
+@Composable
+fun adjustmentKindLabel(
+    kind: AdjustmentKind?,
+    amountG: Double?,
+): String =
     when (kind) {
-        AdjustmentKind.ADD -> "Added filament"
-        AdjustmentKind.REMOVE -> "Removed filament"
-        AdjustmentKind.SET -> "Balance recounted"
-        null -> "Stock adjustment"
+        AdjustmentKind.ADD -> stringResource(R.string.added_filament)
+        AdjustmentKind.REMOVE -> stringResource(R.string.removed_filament)
+        AdjustmentKind.SET -> stringResource(R.string.balance_recounted, formatGramsCompact(amountG ?: 0.0))
+        null -> stringResource(R.string.stock_adjustment)
+    }
+
+@Composable
+fun amountLabel(kind: AdjustmentKind): String =
+    when (kind) {
+        AdjustmentKind.ADD -> stringResource(R.string.amount_to_add)
+        AdjustmentKind.REMOVE -> stringResource(R.string.amount_removed)
+        AdjustmentKind.SET -> stringResource(R.string.actual_remaining)
+    }
+
+@Composable
+fun kindLabel(kind: AdjustmentKind): String =
+    when (kind) {
+        AdjustmentKind.ADD -> stringResource(R.string.add_filament)
+        AdjustmentKind.REMOVE -> stringResource(R.string.remove_waste)
+        AdjustmentKind.SET -> stringResource(R.string.set_weight)
     }

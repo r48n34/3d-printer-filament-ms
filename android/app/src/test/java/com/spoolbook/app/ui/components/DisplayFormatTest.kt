@@ -5,8 +5,8 @@ import org.junit.Test
 
 class DisplayFormatTest {
     @Test
-    fun printDetailsDescribeGramsPerItem() {
-        assertEquals("2 × 13.50 g per item", formatPrintDetail(2, 13.5))
+    fun printUsageShowsTheDeduction() {
+        assertEquals("−13.50 g", formatPrintUsage(13.5))
     }
 
     @Test

@@ -186,10 +186,10 @@ fun projectBalance(
     candidateAdjustment: AdjustmentRecord? = null,
 ): Double {
     val prints =
-        existingPrints.filterNot { it.id == replacedPrintId }.filter { it.spoolId == spool.id } +
+        existingPrints.filter { it.spoolId == spool.id && it.id != replacedPrintId } +
             listOfNotNull(candidatePrint?.takeIf { it.spoolId == spool.id })
     val adjustments =
-        existingAdjustments.filterNot { it.id == replacedAdjustmentId }.filter { it.spoolId == spool.id } +
+        existingAdjustments.filter { it.spoolId == spool.id && it.id != replacedAdjustmentId } +
             listOfNotNull(candidateAdjustment?.takeIf { it.spoolId == spool.id })
     return calculateBalance(spool, prints, adjustments)
 }

@@ -36,7 +36,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,8 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spoolbook.app.R
-import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.EntryType
 import com.spoolbook.app.domain.LedgerLine
 import com.spoolbook.app.domain.SpoolLedger
@@ -102,7 +101,7 @@ fun SpoolDetailScreen(
     onEditPrint: (String) -> Unit,
     onEditAdjustment: (String) -> Unit,
 ) {
-    val snapshot by viewModel.inventory.collectAsState()
+    val snapshot by viewModel.inventory.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var menuOpen by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<PendingDetailAction?>(null) }
@@ -115,7 +114,7 @@ fun SpoolDetailScreen(
         LoadingScreen()
         return
     }
-    val spool = current.spools.firstOrNull { it.id == spoolId }
+    val spool = current.spoolsById[spoolId]
     if (spool == null) {
         Scaffold(
             containerColor = Color.Transparent,
@@ -427,7 +426,7 @@ private fun SpoolSummaryCard(
             }
             Spacer(Modifier.height(14.dp))
             Text(
-                "Remaining",
+                stringResource(R.string.remaining),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onSurfaceVariant,
@@ -469,13 +468,13 @@ private fun SpoolSummaryCard(
             HorizontalDivider(color = colors.outlineVariant)
             Spacer(Modifier.height(13.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SummaryMetric("Printed", formatGramsCompact(ledger.totalPrintedG), Modifier.weight(1f))
+                SummaryMetric(stringResource(R.string.printed), formatGramsCompact(ledger.totalPrintedG), Modifier.weight(1f))
                 SummaryMetric(
-                    "Estimated cost",
-                    ledger.estimatedCost?.let { formatMoney(it, currency) } ?: "Not priced",
+                    stringResource(R.string.estimated_cost),
+                    ledger.estimatedCost?.let { formatMoney(it, currency) } ?: stringResource(R.string.not_priced),
                     Modifier.weight(1.2f),
                 )
-                SummaryMetric("Prints", ledger.printCount.toString(), Modifier.weight(0.65f))
+                SummaryMetric(stringResource(R.string.prints), ledger.printCount.toString(), Modifier.weight(0.65f))
             }
         }
     }
@@ -548,10 +547,8 @@ private fun LedgerCard(
         if (isPrint) {
             val cost = line.estimatedCost?.let { " · ${formatMoney(it, currency)}" }.orEmpty()
             "${formatPrintDetail(activity.quantity ?: 0, activity.gramsPerItem ?: 0.0)}$cost"
-        } else if (activity.adjustmentKind == AdjustmentKind.SET) {
-            "${adjustmentKindLabel(activity.adjustmentKind)} to ${formatGramsCompact(activity.amountG ?: 0.0)}"
         } else {
-            adjustmentKindLabel(activity.adjustmentKind)
+            adjustmentKindLabel(activity.adjustmentKind, activity.amountG)
         }
     SurfaceCard(onClick = if (enabled) onClick else null) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -613,7 +610,7 @@ private fun LedgerCard(
                     color = colors.onSurfaceVariant,
                 )
                 Text(
-                    text = "Balance ${formatGramsCompact(line.runningBalanceG)}",
+                    text = stringResource(R.string.balance_label, formatGramsCompact(line.runningBalanceG)),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = colors.onSurfaceVariant,

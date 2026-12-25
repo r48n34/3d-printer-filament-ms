@@ -9,7 +9,7 @@
     <string name="cancel">キャンセル</string>
     <string name="done">完了</string>
     <string name="close">閉じる</string>
-    <string name="selected">選択中</string>
+    <string name="option_selected">選択中</string>
     <string name="clear">クリア</string>
     <string name="saving">保存中…</string>
     <string name="settings_language_section">言語</string>
@@ -74,9 +74,8 @@
     <string name="actual_remaining">実際の残量（g）</string>
     <string name="added_filament">フィラメントを追加</string>
     <string name="removed_filament">フィラメントを取り出し</string>
-    <string name="balance_recounted">残量を再計測</string>
+    <string name="balance_recounted">残量を再計測（%1$s）</string>
     <string name="stock_adjustment">在庫調整</string>
-    <string name="per_item">1 個あたり %1$s</string>
     <string name="print_detail">%1$d × 1 個あたり %2$s</string>
     <string name="save_print_failed">この印刷を保存できませんでした。もう一度お試しください。</string>
     <string name="save_adjustment_failed">この調整を保存できませんでした。もう一度お試しください。</string>
@@ -140,7 +139,9 @@
     <string name="clear_filters">絞り込みをクリア</string>
     <string name="reload_latest">最新の内容を再読み込み</string>
     <string name="clear_search">検索をクリア</string>
-    <string name="filters_active">絞り込み、%1$d 件適用中</string>
+    <plurals name="filters_active">
+        <item quantity="other">絞り込み、%1$d 件適用中</item>
+    </plurals>
     <string name="status">状態</string>
     <string name="material">素材</string>
     <string name="all_materials">すべての素材</string>
@@ -165,10 +166,18 @@
     <string name="widget_tap_add">タップして追加</string>
     <string name="widget_open_shelf">棚を開く →</string>
     <string name="widget_low">残りわずか</string>
-    <string name="widget_low_count">%1$d 本が残りわずか</string>
-    <string name="widget_active_count">%1$d 本を使用中</string>
-    <string name="widget_more">ほか %1$d 本 · 棚を開く →</string>
-    <string name="widget_more_description">ほか %1$d 本のスプール。棚を開く</string>
+    <plurals name="widget_low_count">
+        <item quantity="other">%1$d 本が残りわずか</item>
+    </plurals>
+    <plurals name="widget_active_count">
+        <item quantity="other">%1$d 本を使用中</item>
+    </plurals>
+    <plurals name="widget_more">
+        <item quantity="other">ほか %1$d 本 · 棚を開く →</item>
+    </plurals>
+    <plurals name="widget_more_description">
+        <item quantity="other">ほか %1$d 本のスプール。棚を開く</item>
+    </plurals>
     <string name="widget_open_spool_description">%1$s を開く。残り %2$s、%3$s</string>
     <string name="widget_open_spool_low_description">%1$s を開く。残り %2$s、%3$s。在庫少なめ</string>
     <string name="widget_log_print_description">%1$s の印刷を記録</string>

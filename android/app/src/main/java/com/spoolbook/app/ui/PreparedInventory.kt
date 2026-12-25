@@ -5,7 +5,6 @@ import com.spoolbook.app.domain.ActivityItem
 import com.spoolbook.app.domain.Spool
 import com.spoolbook.app.domain.SpoolLedger
 import com.spoolbook.app.domain.activityNewestFirst
-import com.spoolbook.app.domain.buildActivities
 import com.spoolbook.app.domain.buildLedgers
 
 internal fun ActivityItem.activityKey(): String = "$type:$id"
@@ -33,10 +32,12 @@ data class PreparedInventory(
     val remainingBySpoolId: Map<String, Double> = ledgers.mapValues { it.value.balanceG }
 
     val activitiesNewestFirst: List<ActivityItem> =
-        buildActivities(snapshot.prints, snapshot.adjustments).sortedWith(activityNewestFirst)
+        ledgers.values.flatMap { ledger -> ledger.entries.map { it.activity } }.sortedWith(activityNewestFirst)
 
     val activityEffects: Map<String, Double> =
-        ledgers.values
-            .flatMap { it.entries }
-            .associate { it.activity.activityKey() to it.effectG }
+        buildMap {
+            for (ledger in ledgers.values) {
+                for (line in ledger.entries) put(line.activity.activityKey(), line.effectG)
+            }
+        }
 }

@@ -2,6 +2,7 @@ package com.spoolbook.app.data.local
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.MapColumn
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
@@ -14,6 +15,14 @@ interface SpoolDao {
 
     @Query("SELECT * FROM spools ORDER BY createdAt, id")
     suspend fun getAll(): List<SpoolEntity>
+
+    @Query("SELECT id, revision FROM spools")
+    suspend fun revisions(): Map<
+        @MapColumn(columnName = "id")
+        String,
+        @MapColumn(columnName = "revision")
+        Long,
+    >
 
     @Query("SELECT * FROM spools WHERE id = :id")
     suspend fun findById(id: String): SpoolEntity?
@@ -39,6 +48,14 @@ interface PrintDao {
     @Query("SELECT * FROM prints ORDER BY createdAt, id")
     suspend fun getAll(): List<PrintEntity>
 
+    @Query("SELECT id, revision FROM prints")
+    suspend fun revisions(): Map<
+        @MapColumn(columnName = "id")
+        String,
+        @MapColumn(columnName = "revision")
+        Long,
+    >
+
     @Query("SELECT * FROM prints WHERE id = :id")
     suspend fun findById(id: String): PrintEntity?
 
@@ -62,6 +79,14 @@ interface AdjustmentDao {
 
     @Query("SELECT * FROM adjustments ORDER BY createdAt, id")
     suspend fun getAll(): List<AdjustmentEntity>
+
+    @Query("SELECT id, revision FROM adjustments")
+    suspend fun revisions(): Map<
+        @MapColumn(columnName = "id")
+        String,
+        @MapColumn(columnName = "revision")
+        Long,
+    >
 
     @Query("SELECT * FROM adjustments WHERE id = :id")
     suspend fun findById(id: String): AdjustmentEntity?

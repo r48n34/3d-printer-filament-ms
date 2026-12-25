@@ -202,8 +202,9 @@ class InventoryViewModel(
             it.copy(reading = true, successMessage = null, importError = null, exportError = null)
         }
         viewModelScope.launch {
+            val result = backupManager.readAndValidate(uri)
             _backupUiState.update {
-                when (val result = backupManager.readAndValidate(uri)) {
+                when (result) {
                     is BackupReadResult.Ready ->
                         it.copy(
                             reading = false,

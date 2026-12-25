@@ -40,7 +40,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,13 +55,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spoolbook.app.R
 import com.spoolbook.app.domain.ActivityItem
-import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.EntryType
 import com.spoolbook.app.domain.HistoryFilter
 import com.spoolbook.app.domain.filterHistory
-import com.spoolbook.app.domain.formatGramsCompact
 import com.spoolbook.app.ui.InventoryViewModel
 import com.spoolbook.app.ui.components.AppTab
 import com.spoolbook.app.ui.components.BrandTopBar
@@ -99,7 +97,7 @@ fun HistoryScreen(
     onEditAdjustment: (String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val snapshot by viewModel.inventory.collectAsState()
+    val snapshot by viewModel.inventory.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var query by rememberSaveable { mutableStateOf("") }
@@ -488,10 +486,8 @@ private fun HistoryEntryCard(
     val detail =
         if (isPrint) {
             formatPrintDetail(item.quantity ?: 0, item.gramsPerItem ?: 0.0)
-        } else if (item.adjustmentKind == AdjustmentKind.SET) {
-            "${adjustmentKindLabel(item.adjustmentKind)} to ${formatGramsCompact(item.amountG ?: 0.0)}"
         } else {
-            adjustmentKindLabel(item.adjustmentKind)
+            adjustmentKindLabel(item.adjustmentKind, item.amountG)
         }
     SurfaceCard {
         Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)) {

@@ -14,16 +14,20 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
+private val decimalInput = Regex("^[+-]?(\\d+(\\.\\d*)?|\\.\\d+)$")
+
+private val wholeNumberInput = Regex("^[+-]?\\d+$")
+
 /** Accepts both dot and comma decimal marks from the numeric keyboard. */
 fun parseDecimalInput(raw: String): Double? {
     val text = raw.trim().replace(',', '.')
-    if (!Regex("^[+-]?(\\d+(\\.\\d*)?|\\.\\d+)$").matches(text)) return null
+    if (!decimalInput.matches(text)) return null
     return text.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
 fun parseWholeNumberInput(raw: String): Int? {
     val text = raw.trim()
-    if (!Regex("^[+-]?\\d+$").matches(text)) return null
+    if (!wholeNumberInput.matches(text)) return null
     return text.toIntOrNull()
 }
 
@@ -39,7 +43,12 @@ fun localDateTimeToInstant(
     hour: Int,
     minute: Int,
     zone: ZoneId = ZoneId.systemDefault(),
-): Instant = date.atTime(hour, minute).atZone(zone).toInstant()
+    original: Instant? = null,
+): Instant {
+    // The picker only shows minutes. Preserve seconds and the original offset during a DST overlap.
+    if (original != null && original.toLocalParts(zone) == Triple(date, hour, minute)) return original
+    return date.atTime(hour, minute).atZone(zone).toInstant()
+}
 
 data class SpoolDraft(
     val name: String = "",
@@ -72,12 +81,7 @@ fun Spool.toDraft(): SpoolDraft =
         baseRevision = revision,
     )
 
-fun formatNumberForInput(value: Double): String =
-    if (value == Math.rint(value) && kotlin.math.abs(value) < 1e15) {
-        value.toLong().toString()
-    } else {
-        value.toString().trimEnd('0').trimEnd('.')
-    }
+fun formatNumberForInput(value: Double): String = value.toBigDecimal().stripTrailingZeros().toPlainString()
 
 data class SpoolErrors(
     val name: String? = null,
@@ -90,8 +94,9 @@ data class SpoolErrors(
         get() = listOf(name, initialWeightG, customMaterial, color, purchasePrice).any { it != null }
 }
 
-fun SpoolDraft.validate(): SpoolErrors =
-    SpoolErrors(
+fun SpoolDraft.validate(): SpoolErrors {
+    val price = parseDecimalInput(purchasePrice)
+    return SpoolErrors(
         name = if (name.trim().isEmpty()) "Enter a spool name." else null,
         initialWeightG =
             when (val weight = parseDecimalInput(initialWeightG)) {
@@ -113,12 +118,13 @@ fun SpoolDraft.validate(): SpoolErrors =
         purchasePrice =
             when {
                 purchasePrice.isBlank() -> null
-                parseDecimalInput(purchasePrice)?.let { it >= 0.0 && it <= InventoryLimits.MAX_PRICE } == true -> null
-                parseDecimalInput(purchasePrice)?.let { it > InventoryLimits.MAX_PRICE } == true -> "Price is too large."
-                parseDecimalInput(purchasePrice)?.let { it < 0.0 } == true -> "Price cannot be negative."
-                else -> "Enter a valid price."
+                price == null -> "Enter a valid price."
+                price > InventoryLimits.MAX_PRICE -> "Price is too large."
+                price < 0.0 -> "Price cannot be negative."
+                else -> null
             },
     )
+}
 
 fun SpoolDraft.toSpool(
     existing: Spool?,
@@ -187,15 +193,16 @@ data class PrintErrors(
         get() = listOf(spoolId, projectName, quantity, gramsPerItem).any { it != null }
 }
 
-fun PrintDraft.validate(): PrintErrors =
-    PrintErrors(
+fun PrintDraft.validate(): PrintErrors {
+    val count = parseWholeNumberInput(quantity)
+    return PrintErrors(
         spoolId = if (spoolId.isBlank()) "Choose a filament spool." else null,
         projectName = if (projectName.trim().isEmpty()) "Enter what you printed." else null,
         quantity =
             when {
-                parseWholeNumberInput(quantity) == null -> "Use a whole number."
-                parseWholeNumberInput(quantity)!! <= 0 -> "Quantity must be at least 1."
-                parseWholeNumberInput(quantity)!! > InventoryLimits.MAX_QUANTITY -> "Quantity is too large."
+                count == null -> "Use a whole number."
+                count <= 0 -> "Quantity must be at least 1."
+                count > InventoryLimits.MAX_QUANTITY -> "Quantity is too large."
                 else -> null
             },
         gramsPerItem =
@@ -209,6 +216,7 @@ fun PrintDraft.validate(): PrintErrors =
                     }
             },
     )
+}
 
 fun PrintDraft.toPrint(
     existing: PrintRecord?,
@@ -222,7 +230,7 @@ fun PrintDraft.toPrint(
         projectName = projectName.trim(),
         quantity = requireNotNull(parseWholeNumberInput(quantity)),
         gramsPerItem = requireNotNull(parseDecimalInput(gramsPerItem)),
-        printedAt = localDateTimeToInstant(date, hour, minute, zone),
+        printedAt = localDateTimeToInstant(date, hour, minute, zone, existing?.printedAt),
         notes = notes.trimToNull(),
         createdAt = existing?.createdAt ?: createdAt ?: now,
         updatedAt = now,
@@ -295,26 +303,12 @@ fun AdjustmentDraft.toAdjustment(
         kind = kind,
         amountG = requireNotNull(parseDecimalInput(amountG)),
         reason = reason.trim(),
-        adjustedAt = localDateTimeToInstant(date, hour, minute, zone),
+        adjustedAt = localDateTimeToInstant(date, hour, minute, zone, existing?.adjustedAt),
         notes = notes.trimToNull(),
         createdAt = existing?.createdAt ?: createdAt ?: now,
         updatedAt = now,
         revision = existing?.let { requireNotNull(baseRevision) { "An adjustment edit needs its base revision." } } ?: 1,
     )
-
-fun amountLabel(kind: AdjustmentKind): String =
-    when (kind) {
-        AdjustmentKind.ADD -> "Amount to add (g)"
-        AdjustmentKind.REMOVE -> "Amount removed (g)"
-        AdjustmentKind.SET -> "Actual remaining weight (g)"
-    }
-
-fun kindLabel(kind: AdjustmentKind): String =
-    when (kind) {
-        AdjustmentKind.ADD -> "Add filament"
-        AdjustmentKind.REMOVE -> "Remove / waste"
-        AdjustmentKind.SET -> "Set actual weight"
-    }
 
 fun percentForDisplay(value: Double): Int = value.roundToInt()
 

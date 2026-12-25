@@ -4,11 +4,11 @@ A native, offline Android port of the Spoolbook filament manager in this reposit
 
 The Android app is a standalone Gradle project in this folder. It does not load the web app in a WebView and does not need a server.
 
-| Home overview | Spool detail | Spoolbook spools widget |
-| --- | --- | --- |
-| ![Home inventory](../docs/screenshots/02-home-inventory.png) | ![Spool detail](../docs/screenshots/05-spool-detail.png) | ![Spoolbook spools widget on the home screen](../docs/screenshots/widget-home.png) |
-| **Log print** | **History** | **Widget quick log** |
-| ![Log print](../docs/screenshots/03-quick-print.png) | ![History](../docs/screenshots/06-history.png) | ![Log print opened from a widget row with that spool preselected](../docs/screenshots/widget-quick-log.png) |
+| Home overview                                                | Spool detail                                             | Spoolbook spools widget                                                                                     |
+| ------------------------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| ![Home inventory](../docs/screenshots/02-home-inventory.png) | ![Spool detail](../docs/screenshots/05-spool-detail.png) | ![Spoolbook spools widget on the home screen](../docs/screenshots/widget-home.png)                          |
+| **Log print**                                                | **History**                                              | **Widget quick log**                                                                                        |
+| ![Log print](../docs/screenshots/03-quick-print.png)         | ![History](../docs/screenshots/06-history.png)           | ![Log print opened from a widget row with that spool preselected](../docs/screenshots/widget-quick-log.png) |
 
 All screenshots were captured from the running app on an Android 15 (API 35) emulator. They show the light workbench interface: cool neutral surfaces, a soft ambient wash, thin borders, graphite Instrument Sans typography, one cobalt action colour, compact data rows, a frosted search capsule and a floating glass tab dock. `widget-home.png` and the responsive gallery below were captured from the current widget with nine active sample spools, one archived spool, and healthy, low and below-zero balances.
 
@@ -19,6 +19,7 @@ The gallery is assembled from the clean launcher captures [`widget-compact.png`]
 ## What is included
 
 ### Inventory
+
 - The home opens directly on the filament list with no page or section title. Search, Filters, Add spool and Log print sit on one horizontal row: a compact frosted search capsule, a circular filter button, and two icon-only actions. Add spool and Log print keep explicit accessibility labels for screen readers.
 - A compact 40dp frosted search capsule plus a circular glass Filters button that opens one frosted sheet for status (On shelf, In stock, Running low, Below zero, Archived) and material (PLA, PETG, TPU, ABS, ASA and Other).
 - Filter selections are staged in the sheet: Done applies them, Clear resets them, and dismissing the sheet leaves the active shelf unchanged. Search stays immediate.
@@ -28,6 +29,7 @@ The gallery is assembled from the clean launcher captures [`widget-compact.png`]
 - A compact floating three-tab glass dock for Inventory, History and Data: 52dp tall with 18dp icons and 11sp labels. List content scrolls beneath it and receives extra bottom clearance.
 
 ### Prints and log print
+
 - A **Log print** action on the Overview and each spool page opens a focused full-screen form with the first active spool preselected. Widget rows still open it for that exact spool.
 - Full print records with spool, project name, quantity, grams per item, date, optional notes and optional estimated cost.
 - Material used is `quantity × grams per item`. Printing deducts that amount from the selected spool.
@@ -35,22 +37,26 @@ The gallery is assembled from the clean launcher captures [`widget-compact.png`]
 - Forms keep their drafts through rotation and confirm before discarding unsaved edits. A new record keeps a stable creation identity, so retrying an interrupted or ambiguous save cannot deduct filament twice. Edits and confirmations retain the revision they were opened at, so stale saves, archive actions and deletes are rejected instead of silently changing a newer record; the editor offers an explicit reload without discarding the draft automatically.
 
 ### Stock adjustments and the ledger
+
 - Add, remove and set-to-count adjustments with a reason, date and optional notes. Adjustments can also be edited or deleted.
 - A per-spool ledger replays prints and adjustments chronologically (by occurrence time, then creation time and ID) and shows each effect, running balance, total printed, print count and adjustment count.
 - Estimated cost uses `purchase price × grams used ÷ starting weight`. Cost totals stay unknown if any print on the spool cannot be priced; unpriced spools show no invented cost.
 
 ### History
+
 - One timeline for prints and adjustments, newest first, with search and a single Filters sheet for entry type, spool and inclusive local date range.
 - History filters use the same staged Done/Clear behavior. A From date after To is explained and cannot be applied.
 - Edit and delete actions are available directly from history. A spool's detail screen also embeds its own ledger timeline.
 
 ### Appearance
+
 - The **Settings** page, opened from the gear button on Inventory, History or Data, offers **Light**, **Dark** and **System default** (the default for new installs). The choice applies immediately to the whole app, including Material surfaces, the ambient canvas, glass panels and system-bar icon contrast. It survives restart and does not require saving a form or restoring a backup.
 - Settings also offers **System default, English, 繁體中文, 简体中文 and 日本語**. Curated Android resources localize the main app chrome, inventory, history, spool details, primary labels and buttons on spool/print/adjustment forms, and widget labels and actions; the chosen language is remembered locally and drives the app and widgets. System default resolves Traditional Chinese (`zh-Hant`, TW/HK/MO), Simplified Chinese (`zh-Hans`, CN/SG), Japanese and English fallback. Language is device-local and is not included in inventory backups. Remaining secondary explanatory copy, the Data/backup screen, validation details and a few status messages are still English and should be localized before advertising complete app coverage.
 - The device-local presentation choice is stored separately from inventory data and is never included in Spoolbook backups. System default follows Android's night mode in real time; explicit Light or Dark ignores the device mode.
 - The home-screen widgets resolve the same preference and update live. Light uses the glacier-glass material; Dark uses a deep blue-graphite frosted glass with an icy rim, lighter ink, brighter cobalt links/actions and warm amber warnings. All five layouts are shown in the [light gallery](../docs/screenshots/widget-sizes.png) and [dark gallery](../docs/screenshots/widget-dark-sizes.png). The [light](../docs/screenshots/appearance-light.png) and [dark](../docs/screenshots/appearance-dark.png) selector captures show the control in context.
 
 ### Backup and restore
+
 - Export the complete inventory as a pretty-printed JSON file through Android's system document picker.
 - Import a Spoolbook v1 backup (the format used by the web app), with schema/version/field/date/ID/reference validation, a preview of what the file contains, and an explicit confirmation before anything is replaced.
 - Accept web backups whose `purchaseDate` is a full ISO-8601 timestamp as well as plain `YYYY-MM-DD` dates.
@@ -61,17 +67,18 @@ The gallery is assembled from the clean launcher captures [`widget-compact.png`]
 The backup document has top-level `app`, `version`, `exportedAt`, `spools`, `prints` and `adjustments` fields. The web-v1 contract, including archived spools and custom-material adjustments, is exercised by unit tests.
 
 ### Home-screen widget — “Spoolbook spools”
+
 - Built with Jetpack Glance. The default target is 4 × 2 cells and the widget is resizeable both horizontally and vertically, down to 110 × 40 dp.
 - The widget focuses on **your active spools**. Archived spools are left out; the rest are ordered low-stock first and then by lowest remaining weight. Every row shows the spool's color dot, name, remaining grams and percentage, with low-stock values highlighted in amber. Every layout wears the same **glacier glass** material and follows **Data → Appearance**. The light material is translucent ice-white frost with a cool blue-white upper wash, restrained mint lower wash, bright rim and shaded lip. Dark replaces it with deep translucent blue-graphite frost, restrained blue/mint refraction, an icy rim and light ink; cobalt plus actions use a darker glossy glass tile with white symbols. The compact strip uses a slightly denser, tighter frost in both modes. Typography, density and semantic amber/red warnings stay consistent. These are layered translucent drawables, not live wallpaper blur.
 - There are five responsive layouts. The launcher picks one from the reported dp size; the cell counts below are what the Pixel launcher used on the 5-column test emulator.
 
-| Layout | Launcher size | What it shows |
-| --- | --- | --- |
-| **COMPACT** | 3 × 1 cells | The next spool to use, its remaining weight and percentage, and its own **+** action. |
-| **WIDE** | 5 × 1 cells | Two dense single-column spool rows with per-row **+** actions, and a footer with the hidden-spool count plus the `Open shelf →` link when needed. |
-| **NARROW + TALL** | 3 × 2 cells | Up to three comfortable single-column rows with per-row **+** actions and a footer for more spools and `Open shelf →`. |
-| **LARGE** (default) | 4 × 2 cells | Up to four rows with per-row **+** actions, and an `Open shelf →` footer. |
-| **WIDE + TALL** | 5 × 2 cells | A two-column grid of up to eight spools with per-row **+** actions and the `Open shelf →` footer. |
+| Layout              | Launcher size | What it shows                                                                                                                                     |
+| ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **COMPACT**         | 3 × 1 cells   | The next spool to use, its remaining weight and percentage, and its own **+** action.                                                             |
+| **WIDE**            | 5 × 1 cells   | Two dense single-column spool rows with per-row **+** actions, and a footer with the hidden-spool count plus the `Open shelf →` link when needed. |
+| **NARROW + TALL**   | 3 × 2 cells   | Up to three comfortable single-column rows with per-row **+** actions and a footer for more spools and `Open shelf →`.                            |
+| **LARGE** (default) | 4 × 2 cells   | Up to four rows with per-row **+** actions, and an `Open shelf →` footer.                                                                         |
+| **WIDE + TALL**     | 5 × 2 cells   | A two-column grid of up to eight spools with per-row **+** actions and the `Open shelf →` footer.                                                 |
 
 - **Tap a spool row** (its name, numbers or colour dot) to open that exact spool's detail and ledger page. **Tap that row's cobalt `+` action** to open the Log print form with the spool already selected; submitting records the print against that spool and returns to the app. This works for every visible row in every layout, including when the activity is already running (`onNewIntent`).
 - The footer's **Open shelf →** / **Shelf →** link and the widget header return to the inventory tab even when the app was left on a form, detail page or setting. When there are no active spools, the empty card opens the inventory too.
@@ -81,6 +88,7 @@ The backup document has top-level `app`, `version`, `exportedAt`, `spools`, `pri
 To add it: long-press an empty area of the home screen → **Widgets** → search for **Spoolbook** → select **Spoolbook spools** → drag it onto the home screen. Resize it by long-pressing and dragging its handles.
 
 ### Design and privacy
+
 - The native Android app and Glance widget share the web PWA's workbench language: a cool off-white canvas with a pale blue and mint ambient wash in Light, and a deep blue-charcoal canvas with softened ambient colour in Dark. App chrome uses crisp bordered content panels, graphite/light ink, one cobalt action colour and Instrument Sans throughout. Translucent glass with a highlighted rim and soft shadow is reserved for the bottom dock, compact search and filter controls, filter sheets and the home-screen widget; app content and form fields remain opaque. Filament colours stay limited to their swatches and progress meters; warnings use semantic amber or red, never decoration. The widget's dark material follows the same app preference rather than independently sampling the launcher wallpaper.
 - No `INTERNET` permission, no accounts, no analytics or network calls. Data is stored in a local Room database on the device; Android's normal system backup setting (`allowBackup="true"`) is left enabled.
 
@@ -110,16 +118,17 @@ android/
 - **Widget:** `InventoryWidget` reads the repository, selects one of five responsive Glance layouts with `widgetLayoutFor`, and wires row and button taps through `actionStartActivity`. Each intent carries an action and spool ID validated by `parseWidgetRequest` in `WidgetRequest.kt`; `MainActivity` consumes the request once and opens either the spool page or the preselected Log print form. `WidgetRefresh` schedules unique immediate and periodic WorkManager work; `InventoryWidgetWorker` calls `updateAll`.
 
 ### Versions and compatibility
-| Item | Version |
-| --- | --- |
-| Application ID | `com.spoolbook.app` |
-| Version | 1.2.0 (3) |
-| Minimum Android | 8.0 (API 26) |
-| Compile / target SDK | 36 |
-| Kotlin / KSP | 2.1.21 / 2.1.21-2.0.2 |
-| Android Gradle Plugin / Gradle | 8.13.2 / 8.13 |
-| Compose BOM | 2025.05.01 |
-| Room / Glance / WorkManager | 2.7.2 / 1.1.1 / 2.10.1 |
+
+| Item                           | Version                |
+| ------------------------------ | ---------------------- |
+| Application ID                 | `com.spoolbook.app`    |
+| Version                        | 1.2.0 (3)              |
+| Minimum Android                | 8.0 (API 26)           |
+| Compile / target SDK           | 36                     |
+| Kotlin / KSP                   | 2.5.0 / 2.3.16         |
+| Android Gradle Plugin / Gradle | 8.13.2 / 8.14.9        |
+| Compose BOM                    | 2025.05.01             |
+| Room / Glance / WorkManager    | 2.8.5 / 1.2.0 / 2.12.0 |
 
 ## Build and run
 
@@ -148,15 +157,15 @@ The debug APK is ready to install. Release builds are not signed or minified yet
 ## Tests and verification
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest          # 45 JVM tests
-.\gradlew.bat :app:connectedDebugAndroidTest  # 7 Room tests on an emulator/device
+.\gradlew.bat :app:testDebugUnitTest          # JVM tests
+.\gradlew.bat :app:connectedDebugAndroidTest  # Room and UI tests on an emulator/device
 .\gradlew.bat :app:ktlintCheck                # Kotlin formatting/style check
 .\gradlew.bat :app:ktlintFormat               # format Android Kotlin sources
 .\gradlew.bat :app:lintDebug                  # Android lint
 ```
 
-- **55 JVM tests pass:** the existing filament math, inventory, display, widget and backup coverage plus checks for extreme-value rounding, shared costing, sign-preserving stock percentages, date-aware and type-specific balance projection, captured form revisions, widget inventory routing, derived-value overflow, invariant enforcement, kind-specific adjustment amounts, idempotent form identities, bulk-ledger equivalence and tie-breaking, contradictory date ranges, unavailable-value formatting, backup bounds, Light/Dark/System resolution, stored-value fallback, widget resource selection and AA contrast in both palettes.
-- **14 instrumentation tests** cover Room cascades, full-fidelity replacement and rollback, idempotent retries, revision-aware draft saves, stale archive/delete rejection, concurrent compare-and-set writers, archived-spool checks and stale edits after deletion. Compose checks also verify the compact controls' names, selected state, minimum interaction sizes and live-region banners.
+- **59 JVM tests pass:** the existing filament math, inventory, display, widget and backup coverage plus checks for extreme-value rounding, shared costing, sign-preserving stock percentages, date-aware and type-specific balance projection, captured form revisions, widget inventory routing, derived-value overflow, invariant enforcement, kind-specific adjustment amounts, idempotent form identities, bulk-ledger equivalence and tie-breaking, contradictory date ranges, unavailable-value formatting, backup bounds, Light/Dark/System resolution, stored-value fallback, widget resource selection and AA contrast in both palettes.
+- **19 instrumentation tests** cover Room cascades, full-fidelity replacement and rollback, idempotent retries, revision-aware draft saves, stale archive/delete rejection, concurrent compare-and-set writers, archived-spool checks and stale edits after deletion. Compose checks also verify the compact controls' names, selected state, minimum interaction sizes and live-region banners. Resource checks cover print and stock-count details and widget overflow announcements in all four languages.
 - **Manual end-to-end app check on the API 35 emulator:** the Overview was reviewed in light and dark mode with four active spools and one archived spool. The compact glass search capsule, circular Filters button, frosted filter sheet, floating dock over scrolled rows, compact spool rows, History, Data, spool detail, and the Log print, Add spool and Adjust stock forms were opened and checked at 1080 × 2400. Existing print, adjustment, ledger and backup flows were preserved.
 - **Manual glacier-glass widget check on the API 35 build:** with nine active spools and one archived spool in the seeded ledger, the widget was resized on the Pixel launcher through COMPACT, WIDE, NARROW + TALL, LARGE and WIDE + TALL, including the empty shelf and overflow footer. The translucent frost, blue/white and mint refraction, bright contour and glossy cobalt tiles stayed consistent at every size. Healthy, low and below-zero balances remained legible over the dark launcher wallpaper, with no clipped plus actions or colliding text. Tapping the compact **+** opened Log print with Copper Silk preselected; tapping its row opened the matching below-zero spool ledger. The refreshed real-launcher captures and gallery are in `docs/screenshots`.
 - **Manual appearance check on the API 35 build:** selected Light, Dark and System default from Data and confirmed the open app recoloured without restart and the saved value survived reinstall/relaunch. With System default, Android night-mode changes recoloured both the app and the live widget; explicit Light stayed light under a dark system and explicit Dark stayed dark under a light system. All five widget layouts were inspected in light and dark with healthy, low-stock, below-zero and overflow rows. The dark gallery uses actual launcher captures from that check.
