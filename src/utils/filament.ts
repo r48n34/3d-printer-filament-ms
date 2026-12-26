@@ -108,3 +108,16 @@ export const getMaterialName = (spool: Spool) =>
     spool.material === "Other"
         ? spool.customMaterial || "Other"
         : spool.material || "Unspecified";
+
+export const getUniqueBrands = (spools: Array<Pick<Spool, "brand">>) => {
+    const seen = new Map<string, string>();
+    for (const spool of spools) {
+        const trimmed = spool.brand?.trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        if (!seen.has(key)) seen.set(key, trimmed);
+    }
+    return [...seen.values()].sort((left, right) =>
+        left.localeCompare(right, undefined, { sensitivity: "base" }),
+    );
+};

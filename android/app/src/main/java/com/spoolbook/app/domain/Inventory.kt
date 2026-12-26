@@ -13,6 +13,7 @@ enum class StockStatus { ARCHIVED, BELOW_ZERO, RUNNING_LOW, IN_STOCK }
 data class FilamentFilter(
     val search: String = "",
     val material: FilamentMaterial? = null,
+    val label: String? = null,
     val status: SpoolStatusFilter = SpoolStatusFilter.ACTIVE,
 )
 
@@ -77,9 +78,13 @@ fun filterSpools(
             }
         }.filter { filter.material == null || it.material == filter.material }
         .filter { spool ->
+            val targetLabel = filter.label?.trim().orEmpty()
+            targetLabel.isEmpty() || spool.labels.any { it.trim().equals(targetLabel, ignoreCase = true) }
+        }.filter { spool ->
             query.isEmpty() ||
                 spool.name.contains(query, ignoreCase = true) ||
                 spool.brand.orEmpty().contains(query, ignoreCase = true) ||
+                spool.labels.any { it.contains(query, ignoreCase = true) } ||
                 effectiveMaterial(spool).contains(query, ignoreCase = true)
         }.sortedWith(
             compareByDescending<Spool> { it.createdAt }
@@ -129,6 +134,41 @@ fun filterHistory(
 fun archivedSpools(spools: List<Spool>): List<Spool> = spools.filter { it.archivedAt != null }
 
 fun activeSpools(spools: List<Spool>): List<Spool> = spools.filter { it.archivedAt == null }
+
+fun extractUniqueBrands(spools: List<Spool>): List<String> {
+    val seen = LinkedHashMap<String, String>()
+    for (spool in spools) {
+        val trimmed = spool.brand?.trim().orEmpty()
+        if (trimmed.isEmpty()) continue
+        val key = trimmed.lowercase(java.util.Locale.ROOT)
+        seen.putIfAbsent(key, trimmed)
+    }
+    return seen.values.sortedWith(String.CASE_INSENSITIVE_ORDER)
+}
+
+fun normalizeLabels(labels: Iterable<String>): List<String> {
+    val seen = LinkedHashMap<String, String>()
+    for (label in labels) {
+        val trimmed = label.trim()
+        if (trimmed.isEmpty()) continue
+        val key = trimmed.lowercase(java.util.Locale.ROOT)
+        seen.putIfAbsent(key, trimmed)
+    }
+    return seen.values.toList()
+}
+
+fun extractUniqueLabels(spools: List<Spool>): List<String> {
+    val seen = LinkedHashMap<String, String>()
+    for (spool in spools) {
+        for (label in spool.labels) {
+            val trimmed = label.trim()
+            if (trimmed.isEmpty()) continue
+            val key = trimmed.lowercase(java.util.Locale.ROOT)
+            seen.putIfAbsent(key, trimmed)
+        }
+    }
+    return seen.values.sortedWith(String.CASE_INSENSITIVE_ORDER)
+}
 
 fun timestampForFilename(
     instant: Instant,

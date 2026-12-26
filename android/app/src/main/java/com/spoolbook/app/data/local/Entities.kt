@@ -14,6 +14,7 @@ data class SpoolEntity(
     val customMaterial: String?,
     val color: String?,
     val brand: String?,
+    val labels: String? = null,
     val purchaseDate: String?,
     val purchasePrice: Double?,
     val purchaseCurrency: String?,
@@ -35,7 +36,7 @@ data class SpoolEntity(
             onUpdate = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("spoolId"), Index("printedAt")],
+    indices = [Index("spoolId"), Index("printedAt"), Index("amsPrintId")],
 )
 data class PrintEntity(
     @PrimaryKey val id: String,
@@ -48,6 +49,7 @@ data class PrintEntity(
     val createdAt: String,
     val updatedAt: String,
     val revision: Long = 1,
+    val amsPrintId: String? = null,
 )
 
 @Entity(
@@ -70,6 +72,17 @@ data class AdjustmentEntity(
     val amountG: Double,
     val reason: String,
     val adjustedAt: String,
+    val notes: String?,
+    val createdAt: String,
+    val updatedAt: String,
+    val revision: Long = 1,
+)
+
+@Entity(tableName = "ams_groups")
+data class AmsGroupEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val spoolIds: String,
     val notes: String?,
     val createdAt: String,
     val updatedAt: String,

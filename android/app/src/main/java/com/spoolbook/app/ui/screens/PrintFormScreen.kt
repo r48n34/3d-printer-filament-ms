@@ -53,7 +53,7 @@ import com.spoolbook.app.domain.InventoryConflictException
 import com.spoolbook.app.domain.PrintRecord
 import com.spoolbook.app.domain.estimatedCost
 import com.spoolbook.app.domain.formatGramsCompact
-import com.spoolbook.app.domain.formatMoney
+import com.spoolbook.app.domain.formatPrice
 import com.spoolbook.app.domain.printTotalG
 import com.spoolbook.app.domain.projectBalance
 import com.spoolbook.app.ui.InventoryViewModel
@@ -170,7 +170,7 @@ fun PrintFormScreen(
             null
         }
     val previewCostLabel =
-        previewCost?.let { formatMoney(it, selectedSpool?.purchaseCurrency) }
+        previewCost?.let(::formatPrice)
             ?: if (previewTotal != null && selectedSpool != null) stringResource(R.string.not_priced) else "—"
     val projectedBalance by
         produceState<Double?>(

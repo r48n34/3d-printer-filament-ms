@@ -175,6 +175,7 @@ export function FilamentsPage() {
                             label="Material"
                             placeholder="All materials"
                             clearable
+                            searchable
                             data={[...MATERIALS]}
                             value={material}
                             onChange={(value) => {

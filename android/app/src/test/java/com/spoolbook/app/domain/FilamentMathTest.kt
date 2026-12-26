@@ -157,11 +157,10 @@ class FilamentMathTest {
     }
 
     @Test
-    fun moneyUsesHkdWhenCurrencyIsMissingOrBlank() {
-        val hkd = formatMoney(12.5, "HKD")
-        assertEquals(hkd, formatMoney(12.5, null))
-        assertEquals(hkd, formatMoney(12.5, "   "))
-        assertEquals(hkd, formatMoney(12.5, ""))
+    fun priceFormatsWithoutAnyCurrencyUnit() {
+        assertEquals("12.50", formatPrice(12.5))
+        assertEquals("1,234.56", formatPrice(1234.56))
+        assertEquals("—", formatPrice(Double.NaN))
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.spoolbook.app.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -51,9 +49,11 @@ import com.spoolbook.app.R
 import com.spoolbook.app.domain.FilamentMaterial
 import com.spoolbook.app.domain.InventoryConflictException
 import com.spoolbook.app.ui.InventoryViewModel
+import com.spoolbook.app.ui.components.ColorPickerField
 import com.spoolbook.app.ui.components.ConfirmDialog
+import com.spoolbook.app.ui.components.DropdownMenuField
 import com.spoolbook.app.ui.components.EmptyState
-import com.spoolbook.app.ui.components.FilterChipButton
+import com.spoolbook.app.ui.components.LabelTagInput
 import com.spoolbook.app.ui.components.LoadingScreen
 import com.spoolbook.app.ui.components.MessageBanner
 import com.spoolbook.app.ui.components.OptionalDatePickerField
@@ -61,6 +61,7 @@ import com.spoolbook.app.ui.components.PrimaryActionButton
 import com.spoolbook.app.ui.components.ScreenTopBar
 import com.spoolbook.app.ui.components.SectionLabel
 import com.spoolbook.app.ui.components.SpoolbookTextField
+import com.spoolbook.app.ui.components.SuggestTextField
 import com.spoolbook.app.ui.components.SurfaceCard
 import com.spoolbook.app.ui.forms.SpoolDraft
 import com.spoolbook.app.ui.forms.SpoolDraftSaver
@@ -123,7 +124,15 @@ fun SpoolFormScreen(
     val errors = draft.validate()
     val showErrors = attemptedSave
     val dirty = draft != baselineDraft
-    val materialChoices: List<FilamentMaterial?> = listOf(null) + FilamentMaterial.entries
+    val unspecifiedLabel = stringResource(R.string.unspecified)
+    val otherMaterialLabel = stringResource(R.string.other_material)
+    val materialOptions: List<Pair<FilamentMaterial?, String>> =
+        remember(unspecifiedLabel, otherMaterialLabel) {
+            listOf(null to unspecifiedLabel) +
+                FilamentMaterial.entries.map { material ->
+                    material to if (material == FilamentMaterial.OTHER) otherMaterialLabel else material.label
+                }
+        }
 
     fun reloadLatest() {
         val latest = spoolId?.let { current.spoolsById[it] } ?: return
@@ -237,39 +246,13 @@ fun SpoolFormScreen(
                                 enabled = !saving,
                                 keyboardType = KeyboardType.Decimal,
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = stringResource(R.string.material),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    materialChoices.forEach { material ->
-                                        FilterChipButton(
-                                            label =
-                                                if (material ==
-                                                    null
-                                                ) {
-                                                    stringResource(R.string.unspecified)
-                                                } else if (material ==
-                                                    FilamentMaterial.OTHER
-                                                ) {
-                                                    stringResource(R.string.other_material)
-                                                } else {
-                                                    material.label
-                                                },
-                                            selected = draft.material == material,
-                                            onClick = { if (!saving) draft = draft.copy(material = material) },
-                                        )
-                                    }
-                                }
-                            }
+                            DropdownMenuField(
+                                label = stringResource(R.string.material),
+                                options = materialOptions,
+                                selected = draft.material,
+                                onSelect = { material -> if (!saving) draft = draft.copy(material = material) },
+                                enabled = !saving,
+                            )
                             if (draft.material == FilamentMaterial.OTHER) {
                                 SpoolbookTextField(
                                     value = draft.customMaterial,
@@ -280,12 +263,20 @@ fun SpoolFormScreen(
                                     enabled = !saving,
                                 )
                             }
-                            SpoolbookTextField(
+                            ColorPickerField(
                                 value = draft.color,
                                 onValueChange = { draft = draft.copy(color = it) },
                                 label = stringResource(R.string.color_optional),
                                 placeholder = "#2F7D5B",
                                 error = errors.color.takeIf { showErrors },
+                                enabled = !saving,
+                            )
+                            LabelTagInput(
+                                labels = draft.labels,
+                                onLabelsChange = { next -> if (!saving) draft = draft.copy(labels = next) },
+                                suggestions = current.uniqueLabels,
+                                label = stringResource(R.string.labels_optional),
+                                placeholder = stringResource(R.string.placeholder_labels),
                                 enabled = !saving,
                             )
                         }
@@ -300,9 +291,10 @@ fun SpoolFormScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            SpoolbookTextField(
+                            SuggestTextField(
                                 value = draft.brand,
                                 onValueChange = { draft = draft.copy(brand = it) },
+                                suggestions = current.uniqueBrands,
                                 label = stringResource(R.string.brand_optional),
                                 placeholder = stringResource(R.string.placeholder_brand),
                                 enabled = !saving,
@@ -321,26 +313,15 @@ fun SpoolFormScreen(
                                     }
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SpoolbookTextField(
-                                    value = draft.purchasePrice,
-                                    onValueChange = { draft = draft.copy(purchasePrice = it) },
-                                    label = stringResource(R.string.price_optional),
-                                    placeholder = "0.00",
-                                    error = errors.purchasePrice.takeIf { showErrors },
-                                    enabled = !saving,
-                                    keyboardType = KeyboardType.Decimal,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                SpoolbookTextField(
-                                    value = draft.purchaseCurrency,
-                                    onValueChange = { draft = draft.copy(purchaseCurrency = it) },
-                                    label = stringResource(R.string.currency),
-                                    placeholder = "HKD",
-                                    enabled = !saving,
-                                    modifier = Modifier.weight(0.7f),
-                                )
-                            }
+                            SpoolbookTextField(
+                                value = draft.purchasePrice,
+                                onValueChange = { draft = draft.copy(purchasePrice = it) },
+                                label = stringResource(R.string.price_optional),
+                                placeholder = "0.00",
+                                error = errors.purchasePrice.takeIf { showErrors },
+                                enabled = !saving,
+                                keyboardType = KeyboardType.Decimal,
+                            )
                         }
                     }
                 }

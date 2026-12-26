@@ -1,9 +1,11 @@
 import {
-    IconDatabase,
+    IconChartBar,
     IconDisc,
     IconHistory,
+    IconLayersSubtract,
     IconLayoutDashboard,
     IconLock,
+    IconSettings,
 } from "@tabler/icons-react";
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -13,8 +15,10 @@ import { BrandMark } from "./BrandMark";
 const LINKS = [
     { to: "/", label: "Overview", icon: IconLayoutDashboard },
     { to: "/filaments", label: "Filaments", icon: IconDisc },
+    { to: "/ams", label: "AMS", icon: IconLayersSubtract },
     { to: "/history", label: "History", icon: IconHistory },
-    { to: "/data", label: "Data", icon: IconDatabase },
+    { to: "/analysis", label: "Analysis", icon: IconChartBar },
+    { to: "/settings", label: "Settings", icon: IconSettings },
 ];
 
 export function AppLayout() {

@@ -111,6 +111,6 @@ class ValidationTest {
     fun nonFiniteValuesAreDisplayedAsUnavailable() {
         assertEquals("—", formatGramsCompact(Double.POSITIVE_INFINITY))
         assertEquals("—", formatGramsCompact(Double.NaN))
-        assertEquals("—", formatMoney(Double.NEGATIVE_INFINITY, "HKD"))
+        assertEquals("—", formatPrice(Double.NEGATIVE_INFINITY))
     }
 }

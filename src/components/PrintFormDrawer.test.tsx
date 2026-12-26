@@ -71,7 +71,8 @@ describe("PrintFormDrawer", () => {
             screen.getByRole("textbox", { name: /grams per item/i }),
             "13",
         );
-        expect(screen.getByText(/5\.20/)).toBeInTheDocument();
+        expect(screen.getByText("5.20")).toBeInTheDocument();
+        expect(screen.queryByText(/HKD|HK\$/i)).not.toBeInTheDocument();
 
         expect(
             screen.queryByRole("textbox", { name: /notes/i }),

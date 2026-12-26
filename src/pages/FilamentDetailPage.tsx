@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { AdjustmentFormDrawer } from "../components/AdjustmentFormDrawer";
+import { AmsPrintFormDrawer } from "../components/AmsPrintFormDrawer";
 import { EmptyState } from "../components/EmptyState";
 import { PageHeader } from "../components/PageHeader";
 import { PrintFormDrawer } from "../components/PrintFormDrawer";
@@ -46,19 +47,21 @@ import {
     formatDate,
     formatDateTime,
     formatGrams,
-    formatMoney,
+    formatPrice,
 } from "../utils/format";
 
 export function FilamentDetailPage() {
     const { spoolId } = useParams();
     const navigate = useNavigate();
-    const { spools, prints, adjustments, balanceBySpool, loading } =
+    const { spools, prints, adjustments, amsGroups, balanceBySpool, loading } =
         useInventoryData();
     const spool = spools.find(({ id }) => id === spoolId);
     const [editOpened, editModal] = useDisclosure(false);
     const [printOpened, printModal] = useDisclosure(false);
+    const [amsOpened, amsModal] = useDisclosure(false);
     const [adjustmentOpened, adjustmentModal] = useDisclosure(false);
     const [editingPrint, setEditingPrint] = useState<PrintRecord>();
+    const [editingAmsPrintId, setEditingAmsPrintId] = useState<string>();
     const [editingAdjustment, setEditingAdjustment] =
         useState<AdjustmentRecord>();
 
@@ -143,6 +146,11 @@ export function FilamentDetailPage() {
             : "accent";
 
     const openPrint = (record?: PrintRecord) => {
+        if (record?.amsPrintId) {
+            setEditingAmsPrintId(record.amsPrintId);
+            amsModal.open();
+            return;
+        }
         setEditingPrint(record);
         printModal.open();
     };
@@ -323,10 +331,7 @@ export function FilamentDetailPage() {
                             <span>Estimated cost</span>
                             <strong>
                                 {estimatedCost !== undefined
-                                    ? formatMoney(
-                                          estimatedCost,
-                                          spool.purchaseCurrency,
-                                      )
+                                    ? formatPrice(estimatedCost)
                                     : "Not priced"}
                             </strong>
                         </div>
@@ -356,18 +361,14 @@ export function FilamentDetailPage() {
                             <dd>
                                 <strong>
                                     {spool.purchasePrice !== undefined
-                                        ? formatMoney(
-                                              spool.purchasePrice,
-                                              spool.purchaseCurrency,
-                                          )
+                                        ? formatPrice(spool.purchasePrice)
                                         : "Not set"}
                                 </strong>
                                 {spool.purchasePrice !== undefined ? (
                                     <span>
-                                        {formatMoney(
+                                        {formatPrice(
                                             spool.purchasePrice /
                                                 spool.initialWeightG,
-                                            spool.purchaseCurrency,
                                         )}{" "}
                                         per gram
                                     </span>
@@ -476,6 +477,15 @@ export function FilamentDetailPage() {
                 initialSpoolId={spool.id}
                 lockSpool
             />
+            <AmsPrintFormDrawer
+                opened={amsOpened}
+                onClose={amsModal.close}
+                spools={spools}
+                prints={prints}
+                adjustments={adjustments}
+                amsGroups={amsGroups}
+                amsPrintId={editingAmsPrintId}
+            />
             <AdjustmentFormDrawer
                 opened={adjustmentOpened}
                 onClose={adjustmentModal.close}
@@ -507,10 +517,8 @@ function ActivityRow({
     const printCost = print ? getEstimatedPrintCost(spool, print) : undefined;
     const title = print ? print.projectName : (adjustment?.reason ?? "");
     const detail = print
-        ? `${print.quantity} × ${formatGrams(print.gramsPerItem)}${
-              printCost !== undefined
-                  ? ` · ${formatMoney(printCost, spool.purchaseCurrency)}`
-                  : ""
+        ? `${print.amsPrintId ? "AMS · " : ""}${print.quantity} × ${formatGrams(print.gramsPerItem)}${
+              printCost !== undefined ? ` · ${formatPrice(printCost)}` : ""
           }`
         : adjustment?.kind === "set"
           ? "Measured remaining weight"

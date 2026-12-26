@@ -9,6 +9,7 @@ import {
     getPrintTotal,
     getProgressValue,
     getStockPercent,
+    getUniqueBrands,
 } from "./filament";
 
 const spool: Spool = {
@@ -151,5 +152,18 @@ describe("filament calculations", () => {
         expect(formatStockPercent(116.213)).toBe("116%");
         expect(formatStockPercent(166.667)).toBe("167%");
         expect(formatStockPercent(-25)).toBe("−25%");
+    });
+
+    it("deduplicates and sorts unique recorded brand names case-insensitively", () => {
+        expect(
+            getUniqueBrands([
+                { brand: "  Polymaker " },
+                { brand: "bambu lab" },
+                { brand: "Bambu Lab" },
+                { brand: "" },
+                { brand: undefined },
+                { brand: "eSun" },
+            ]),
+        ).toEqual(["bambu lab", "eSun", "Polymaker"]);
     });
 });

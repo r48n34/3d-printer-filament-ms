@@ -9,6 +9,7 @@ import com.spoolbook.app.domain.InventoryLimits
 import com.spoolbook.app.domain.PrintRecord
 import com.spoolbook.app.domain.Spool
 import com.spoolbook.app.domain.isValidHexColor
+import com.spoolbook.app.domain.normalizeLabels
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -57,9 +58,9 @@ data class SpoolDraft(
     val customMaterial: String = "",
     val color: String = "",
     val brand: String = "",
+    val labels: List<String> = emptyList(),
     val purchaseDate: LocalDate? = null,
     val purchasePrice: String = "",
-    val purchaseCurrency: String = "HKD",
     val notes: String = "",
     val recordId: String = "",
     val createdAt: Instant? = null,
@@ -74,9 +75,9 @@ fun Spool.toDraft(): SpoolDraft =
         customMaterial = customMaterial.orEmpty(),
         color = color.orEmpty(),
         brand = brand.orEmpty(),
+        labels = labels,
         purchaseDate = purchaseDate,
         purchasePrice = purchasePrice?.let(::formatNumberForInput).orEmpty(),
-        purchaseCurrency = purchaseCurrency ?: "HKD",
         notes = notes.orEmpty(),
         baseRevision = revision,
     )
@@ -141,9 +142,10 @@ fun SpoolDraft.toSpool(
         customMaterial = if (materialValue == FilamentMaterial.OTHER) customMaterial.trimToNull() else null,
         color = color.trimToNull(),
         brand = brand.trimToNull(),
+        labels = normalizeLabels(labels),
         purchaseDate = purchaseDate,
         purchasePrice = if (purchasePrice.isBlank()) null else parseDecimalInput(purchasePrice),
-        purchaseCurrency = if (purchasePrice.isBlank()) null else purchaseCurrency.trimToNull(),
+        purchaseCurrency = null,
         notes = notes.trimToNull(),
         archivedAt = existing?.archivedAt,
         createdAt = existing?.createdAt ?: createdAt ?: now,
@@ -326,15 +328,17 @@ val SpoolDraftSaver: Saver<SpoolDraft, Any> =
                 it.brand,
                 it.purchaseDate?.toEpochDay() ?: NO_DATE,
                 it.purchasePrice,
-                it.purchaseCurrency,
                 it.notes,
                 it.recordId,
                 it.createdAt?.epochSecond ?: NO_DATE,
                 it.createdAt?.nano ?: 0,
                 it.baseRevision ?: NO_DATE,
+                it.labels,
             )
         },
         restore = {
+            @Suppress("UNCHECKED_CAST")
+            val restoredLabels = (it.getOrNull(13) as? List<*>)?.filterIsInstance<String>().orEmpty()
             SpoolDraft(
                 name = it[0] as String,
                 initialWeightG = it[1] as String,
@@ -342,16 +346,16 @@ val SpoolDraftSaver: Saver<SpoolDraft, Any> =
                 customMaterial = it[3] as String,
                 color = it[4] as String,
                 brand = it[5] as String,
+                labels = restoredLabels,
                 purchaseDate = (it[6] as Long).takeIf { day -> day != NO_DATE }?.let(LocalDate::ofEpochDay),
                 purchasePrice = it[7] as String,
-                purchaseCurrency = it[8] as String,
-                notes = it[9] as String,
-                recordId = it.getOrNull(10) as? String ?: "",
+                notes = it[8] as String,
+                recordId = it.getOrNull(9) as? String ?: "",
                 createdAt =
-                    (it.getOrNull(11) as? Long)
+                    (it.getOrNull(10) as? Long)
                         ?.takeIf { seconds -> seconds != NO_DATE }
-                        ?.let { seconds -> Instant.ofEpochSecond(seconds, (it.getOrNull(12) as? Int ?: 0).toLong()) },
-                baseRevision = (it.getOrNull(13) as? Long)?.takeIf { revision -> revision != NO_DATE },
+                        ?.let { seconds -> Instant.ofEpochSecond(seconds, (it.getOrNull(11) as? Int ?: 0).toLong()) },
+                baseRevision = (it.getOrNull(12) as? Long)?.takeIf { revision -> revision != NO_DATE },
             )
         },
     )

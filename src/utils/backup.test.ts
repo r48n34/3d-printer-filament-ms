@@ -89,9 +89,7 @@ describe("backup validation and persistence", () => {
 
     it("rejects invalid fields without exposing validation-library details", () => {
         expect(() =>
-            parseBackup(
-                JSON.stringify({ ...validBackup, exportedAt: 123 }),
-            ),
+            parseBackup(JSON.stringify({ ...validBackup, exportedAt: 123 })),
         ).toThrow("This file isn't a valid Spoolbook backup.");
         expect(() =>
             parseBackup(
@@ -109,5 +107,49 @@ describe("backup validation and persistence", () => {
         expect(exported.spools).toEqual(validBackup.spools);
         expect(exported.prints).toEqual(validBackup.prints);
         expect(exported.adjustments).toEqual([]);
+    });
+
+    it("supports expanded materials and legacy currency fields on import while omitting currency on export", async () => {
+        const legacyWithExpandedMaterial = {
+            ...validBackup,
+            spools: [
+                {
+                    ...validBackup.spools[0],
+                    material: "PLA-CF" as const,
+                    purchasePrice: 185,
+                    purchaseCurrency: "HKD",
+                },
+            ],
+        };
+        const parsed = parseBackup(JSON.stringify(legacyWithExpandedMaterial));
+        expect(parsed.spools[0].material).toBe("PLA-CF");
+        expect(parsed.spools[0].purchasePrice).toBe(185);
+
+        await replaceWithBackup(parsed);
+        const exported = await createBackup();
+        expect(exported.spools[0].purchasePrice).toBe(185);
+        expect(exported.spools[0].purchaseCurrency).toBeUndefined();
+    });
+
+    it("round-trips AMS groups and linked AMS print IDs in backups", async () => {
+        const withAms: FilamentBackup = {
+            ...validBackup,
+            prints: [{ ...validBackup.prints[0], amsPrintId: "ams-batch-1" }],
+            amsGroups: [
+                {
+                    id: "group-1",
+                    name: "AMS 1",
+                    spoolIds: ["spool-1"],
+                    notes: "Main unit",
+                    createdAt: "2026-07-20T10:00:00.000Z",
+                    updatedAt: "2026-07-20T10:00:00.000Z",
+                },
+            ],
+        };
+        const parsed = parseBackup(JSON.stringify(withAms));
+        await replaceWithBackup(parsed);
+        const exported = await createBackup();
+        expect(exported.prints[0].amsPrintId).toBe("ams-batch-1");
+        expect(exported.amsGroups).toEqual(withAms.amsGroups);
     });
 });

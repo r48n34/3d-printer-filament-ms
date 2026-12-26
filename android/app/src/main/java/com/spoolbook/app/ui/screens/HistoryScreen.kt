@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Search
@@ -76,6 +77,7 @@ import com.spoolbook.app.ui.components.MessageBanner
 import com.spoolbook.app.ui.components.OptionalDatePickerField
 import com.spoolbook.app.ui.components.PickerField
 import com.spoolbook.app.ui.components.PrimaryActionButton
+import com.spoolbook.app.ui.components.SpoolColorSwatch
 import com.spoolbook.app.ui.components.SpoolPickerDialog
 import com.spoolbook.app.ui.components.SpoolbookBottomBar
 import com.spoolbook.app.ui.components.SurfaceCard
@@ -87,13 +89,53 @@ import com.spoolbook.app.ui.components.formatSignedGrams
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+private sealed interface HistoryDisplayRow {
+    val key: String
+
+    data class Single(
+        val item: ActivityItem,
+    ) : HistoryDisplayRow {
+        override val key: String = "${item.type}:${item.id}"
+    }
+
+    data class AmsBatch(
+        val amsPrintId: String,
+        val items: List<ActivityItem>,
+    ) : HistoryDisplayRow {
+        override val key: String = "AMS:$amsPrintId"
+    }
+}
+
+private fun groupHistoryRows(items: List<ActivityItem>): List<HistoryDisplayRow> {
+    val rows = ArrayList<HistoryDisplayRow>(items.size)
+    val amsBuckets = LinkedHashMap<String, MutableList<ActivityItem>>()
+    for (item in items) {
+        val batchId = if (item.type == EntryType.PRINT) item.amsPrintId?.takeIf { it.isNotBlank() } else null
+        if (batchId != null) {
+            val bucket = amsBuckets[batchId]
+            if (bucket == null) {
+                val created = mutableListOf(item)
+                amsBuckets[batchId] = created
+                rows += HistoryDisplayRow.AmsBatch(batchId, created)
+            } else {
+                bucket += item
+            }
+        } else {
+            rows += HistoryDisplayRow.Single(item)
+        }
+    }
+    return rows
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     viewModel: InventoryViewModel,
     onOpenInventory: () -> Unit,
-    onOpenData: () -> Unit,
+    onOpenAms: () -> Unit,
+    onOpenAnalysis: () -> Unit,
     onEditPrint: (String) -> Unit,
+    onEditAmsPrint: (String) -> Unit,
     onEditAdjustment: (String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -112,6 +154,7 @@ fun HistoryScreen(
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showSpoolPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ActivityItem?>(null) }
+    var pendingDeleteAms by remember { mutableStateOf<HistoryDisplayRow.AmsBatch?>(null) }
     var working by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -138,6 +181,8 @@ fun HistoryScreen(
                 HistoryFilter(search = query, type = selectedType, spoolId = appliedSpoolId, fromDate = fromDate, toDate = toDate),
             )
         }
+    val allDisplayRows = remember(activities) { groupHistoryRows(activities) }
+    val displayRows = remember(filtered) { groupHistoryRows(filtered) }
     val draftType = typeName?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
     val draftFromDate = fromIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val draftToDate = toIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -184,7 +229,7 @@ fun HistoryScreen(
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = { BrandTopBar(onOpenSettings = onOpenSettings) },
+            topBar = { BrandTopBar() },
             snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = 72.dp)) },
         ) { inner ->
             LazyColumn(
@@ -240,9 +285,9 @@ fun HistoryScreen(
                         ) {
                             Text(
                                 if (isFiltered) {
-                                    stringResource(R.string.showing_results, filtered.size, activities.size)
+                                    stringResource(R.string.showing_results, displayRows.size, allDisplayRows.size)
                                 } else {
-                                    pluralStringResource(R.plurals.entry_count, activities.size, activities.size)
+                                    pluralStringResource(R.plurals.entry_count, allDisplayRows.size, allDisplayRows.size)
                                 },
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
@@ -278,26 +323,49 @@ fun HistoryScreen(
                             )
                         }
                     else ->
-                        items(filtered, key = { "${it.type}:${it.id}" }) { item ->
-                            HistoryEntryCard(
-                                item = item,
-                                spoolName = spoolsById[item.spoolId]?.name,
-                                effectG = activityEffects["${item.type}:${item.id}"] ?: 0.0,
-                                enabled = !working,
-                                onEdit = {
-                                    feedback = null
-                                    errorMessage = null
-                                    when (item.type) {
-                                        EntryType.PRINT -> onEditPrint(item.id)
-                                        EntryType.ADJUSTMENT -> onEditAdjustment(item.id)
-                                    }
-                                },
-                                onDelete = {
-                                    feedback = null
-                                    errorMessage = null
-                                    pendingDelete = item
-                                },
-                            )
+                        items(displayRows, key = { it.key }) { row ->
+                            when (row) {
+                                is HistoryDisplayRow.Single -> {
+                                    val item = row.item
+                                    HistoryEntryCard(
+                                        item = item,
+                                        spoolName = spoolsById[item.spoolId]?.name,
+                                        effectG = activityEffects["${item.type}:${item.id}"] ?: 0.0,
+                                        enabled = !working,
+                                        onEdit = {
+                                            feedback = null
+                                            errorMessage = null
+                                            when (item.type) {
+                                                EntryType.PRINT -> onEditPrint(item.id)
+                                                EntryType.ADJUSTMENT -> onEditAdjustment(item.id)
+                                            }
+                                        },
+                                        onDelete = {
+                                            feedback = null
+                                            errorMessage = null
+                                            pendingDelete = item
+                                        },
+                                    )
+                                }
+                                is HistoryDisplayRow.AmsBatch -> {
+                                    AmsHistoryEntryCard(
+                                        items = row.items,
+                                        spoolsById = spoolsById,
+                                        activityEffects = activityEffects,
+                                        enabled = !working,
+                                        onEdit = {
+                                            feedback = null
+                                            errorMessage = null
+                                            onEditAmsPrint(row.amsPrintId)
+                                        },
+                                        onDelete = {
+                                            feedback = null
+                                            errorMessage = null
+                                            pendingDeleteAms = row
+                                        },
+                                    )
+                                }
+                            }
                         }
                 }
             }
@@ -307,8 +375,10 @@ fun HistoryScreen(
             onSelect = {
                 when (it) {
                     AppTab.INVENTORY -> onOpenInventory()
+                    AppTab.AMS -> onOpenAms()
                     AppTab.HISTORY -> Unit
-                    AppTab.DATA -> onOpenData()
+                    AppTab.ANALYSIS -> onOpenAnalysis()
+                    AppTab.SETTINGS -> onOpenSettings()
                 }
             },
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -467,6 +537,168 @@ fun HistoryScreen(
             },
             onDismiss = { pendingDelete = null },
         )
+    }
+
+    pendingDeleteAms?.let { batch ->
+        val deletedMessage = stringResource(R.string.entry_deleted)
+        val deleteFailedMessage = stringResource(R.string.delete_entry_failed)
+        ConfirmDialog(
+            title = stringResource(R.string.ams_delete_print_title),
+            message = stringResource(R.string.ams_delete_print_message),
+            confirmLabel = stringResource(R.string.delete),
+            destructive = true,
+            onConfirm = {
+                pendingDeleteAms = null
+                scope.launch {
+                    working = true
+                    val result = viewModel.deleteAmsPrint(batch.amsPrintId)
+                    working = false
+                    result
+                        .onSuccess {
+                            feedback = deletedMessage
+                            snackbarHostState.showSnackbar(deletedMessage)
+                        }.onFailure {
+                            val message = it.message ?: deleteFailedMessage
+                            errorMessage = message
+                            snackbarHostState.showSnackbar(message)
+                        }
+                }
+            },
+            onDismiss = { pendingDeleteAms = null },
+        )
+    }
+}
+
+@Composable
+private fun AmsHistoryEntryCard(
+    items: List<ActivityItem>,
+    spoolsById: Map<String, com.spoolbook.app.domain.Spool>,
+    activityEffects: Map<String, Double>,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    var menuOpen by remember { mutableStateOf(false) }
+    val first = items.first()
+    val totalUsedG = items.sumOf { -(activityEffects["${it.type}:${it.id}"] ?: 0.0) }
+    val spoolSummary =
+        items.joinToString(" · ") { entry ->
+            val spoolName = spoolsById[entry.spoolId]?.name ?: "?"
+            val used = -(activityEffects["${entry.type}:${entry.id}"] ?: 0.0)
+            "$spoolName ${com.spoolbook.app.domain.formatGramsCompact(used)}"
+        }
+
+    SurfaceCard {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Layers,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = first.projectName.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text =
+                            "${stringResource(R.string.ams_badge)} · " +
+                                "${pluralStringResource(R.plurals.spool_count, items.size, items.size)} · " +
+                                stringResource(R.string.ams_quantity_short, first.quantity ?: 1),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = formatPrintUsage(totalUsedG),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                Box {
+                    IconButton(onClick = { menuOpen = true }, enabled = enabled) {
+                        Icon(
+                            Icons.Outlined.MoreVert,
+                            contentDescription = stringResource(R.string.entry_actions),
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit)) },
+                            onClick = {
+                                menuOpen = false
+                                onEdit()
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete), color = colors.error) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.error) },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+            Row(
+                modifier = Modifier.padding(start = 43.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                items.take(6).forEach { entry ->
+                    SpoolColorSwatch(color = spoolsById[entry.spoolId]?.color, size = 14.dp)
+                }
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    text = spoolSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = formatDateTime(first.occurredAt),
+                modifier = Modifier.padding(start = 43.dp, end = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            if (!first.notes.isNullOrBlank()) {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = first.notes,
+                    modifier = Modifier.padding(start = 43.dp, end = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

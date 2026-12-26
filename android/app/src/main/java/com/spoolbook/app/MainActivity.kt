@@ -32,7 +32,11 @@ import com.spoolbook.app.settings.AppTheme
 import com.spoolbook.app.ui.InventoryViewModel
 import com.spoolbook.app.ui.components.AmbientCanvas
 import com.spoolbook.app.ui.screens.AdjustmentFormScreen
-import com.spoolbook.app.ui.screens.BackupScreen
+import com.spoolbook.app.ui.screens.AmsGroupFormScreen
+import com.spoolbook.app.ui.screens.AmsPrintFormScreen
+import com.spoolbook.app.ui.screens.AmsScreen
+import com.spoolbook.app.ui.screens.AnalysisScreen
+import com.spoolbook.app.ui.screens.DataBackupScreen
 import com.spoolbook.app.ui.screens.HistoryScreen
 import com.spoolbook.app.ui.screens.HomeScreen
 import com.spoolbook.app.ui.screens.PrintFormScreen
@@ -113,7 +117,7 @@ private fun applyWindowAppearance(
     window: Window,
     darkTheme: Boolean,
 ) {
-    window.setBackgroundDrawable((if (darkTheme) 0xFF0E131B.toInt() else 0xFFF5F6F8.toInt()).toDrawable())
+    window.setBackgroundDrawable((if (darkTheme) 0xFF0A1320.toInt() else 0xFFF5F6F8.toInt()).toDrawable())
     WindowCompat.getInsetsController(window, window.decorView).run {
         isAppearanceLightStatusBars = !darkTheme
         isAppearanceLightNavigationBars = !darkTheme
@@ -122,9 +126,15 @@ private fun applyWindowAppearance(
 
 private object Routes {
     const val HOME = "home"
+    const val AMS = "ams"
+    const val AMS_GROUP_ADD = "ams/groups/add"
+    const val AMS_GROUP_EDIT = "ams/groups/edit/{groupId}"
+    const val AMS_PRINT_ADD = "ams/prints/add?groupId={groupId}"
+    const val AMS_PRINT_EDIT = "ams/prints/edit/{amsPrintId}"
     const val HISTORY = "history"
-    const val BACKUP = "backup"
+    const val ANALYSIS = "analysis"
     const val SETTINGS = "settings"
+    const val DATA_BACKUP = "settings/data"
     const val SPOOL_ADD = "spools/add"
     const val SPOOL_VIEW = "spools/view/{spoolId}"
     const val SPOOL_EDIT = "spools/edit/{spoolId}"
@@ -132,6 +142,12 @@ private object Routes {
     const val PRINT_EDIT = "prints/edit/{printId}"
     const val ADJUSTMENT_ADD = "adjustments/add?spoolId={spoolId}"
     const val ADJUSTMENT_EDIT = "adjustments/edit/{adjustmentId}"
+
+    fun amsGroupEdit(id: String) = "ams/groups/edit/${Uri.encode(id)}"
+
+    fun amsPrintAdd(groupId: String?) = "ams/prints/add" + groupId?.let { "?groupId=${Uri.encode(it)}" }.orEmpty()
+
+    fun amsPrintEdit(id: String) = "ams/prints/edit/${Uri.encode(id)}"
 
     fun spoolView(id: String) = "spools/view/${Uri.encode(id)}"
 
@@ -191,35 +207,114 @@ private fun SpoolbookRoot(
                 onOpenSpool = { id -> navController.navigate(Routes.spoolView(id)) },
                 onAddSpool = { navController.navigate(Routes.SPOOL_ADD) },
                 onLogPrint = { navController.navigate(Routes.printAdd(null)) },
-                onOpenHistory = { navController.navigate(Routes.HISTORY) { launchSingleTop = true } },
-                onOpenData = { navController.navigate(Routes.BACKUP) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenAms = { navController.navigateTab(Routes.AMS) },
+                onOpenHistory = { navController.navigateTab(Routes.HISTORY) },
+                onOpenAnalysis = { navController.navigateTab(Routes.ANALYSIS) },
+                onOpenSettings = { navController.navigateTab(Routes.SETTINGS) },
+            )
+        }
+        composable(Routes.AMS) {
+            AmsScreen(
+                viewModel = viewModel,
+                onOpenInventory = { navController.goHome() },
+                onOpenHistory = { navController.navigateTab(Routes.HISTORY) },
+                onOpenAnalysis = { navController.navigateTab(Routes.ANALYSIS) },
+                onOpenSettings = { navController.navigateTab(Routes.SETTINGS) },
+                onCreateGroup = { navController.navigate(Routes.AMS_GROUP_ADD) },
+                onEditGroup = { id -> navController.navigate(Routes.amsGroupEdit(id)) },
+                onLogAmsPrint = { groupId -> navController.navigate(Routes.amsPrintAdd(groupId)) },
+                onEditAmsPrint = { id -> navController.navigate(Routes.amsPrintEdit(id)) },
+            )
+        }
+        composable(Routes.AMS_GROUP_ADD) {
+            AmsGroupFormScreen(
+                viewModel = viewModel,
+                groupId = null,
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Routes.AMS_GROUP_EDIT,
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType }),
+        ) { entry ->
+            AmsGroupFormScreen(
+                viewModel = viewModel,
+                groupId = entry.arguments?.getString("groupId"),
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Routes.AMS_PRINT_ADD,
+            arguments =
+                listOf(
+                    navArgument("groupId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+        ) { entry ->
+            AmsPrintFormScreen(
+                viewModel = viewModel,
+                amsPrintId = null,
+                initialGroupId = entry.arguments?.getString("groupId"),
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Routes.AMS_PRINT_EDIT,
+            arguments = listOf(navArgument("amsPrintId") { type = NavType.StringType }),
+        ) { entry ->
+            AmsPrintFormScreen(
+                viewModel = viewModel,
+                amsPrintId = entry.arguments?.getString("amsPrintId"),
+                initialGroupId = null,
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
             )
         }
         composable(Routes.HISTORY) {
             HistoryScreen(
                 viewModel = viewModel,
                 onOpenInventory = { navController.goHome() },
-                onOpenData = { navController.navigate(Routes.BACKUP) },
+                onOpenAms = { navController.navigateTab(Routes.AMS) },
+                onOpenAnalysis = { navController.navigateTab(Routes.ANALYSIS) },
                 onEditPrint = { id -> navController.navigate(Routes.printEdit(id)) },
+                onEditAmsPrint = { id -> navController.navigate(Routes.amsPrintEdit(id)) },
                 onEditAdjustment = { id -> navController.navigate(Routes.adjustmentEdit(id)) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenSettings = { navController.navigateTab(Routes.SETTINGS) },
             )
         }
-        composable(Routes.BACKUP) {
-            BackupScreen(
+        composable(Routes.ANALYSIS) {
+            AnalysisScreen(
                 viewModel = viewModel,
                 onOpenInventory = { navController.goHome() },
-                onOpenHistory = { navController.navigate(Routes.HISTORY) { launchSingleTop = true } },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenAms = { navController.navigateTab(Routes.AMS) },
+                onOpenHistory = { navController.navigateTab(Routes.HISTORY) },
+                onOpenSettings = { navController.navigateTab(Routes.SETTINGS) },
+                onOpenSpool = { id -> navController.navigate(Routes.spoolView(id)) },
             )
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(
+                viewModel = viewModel,
                 themeMode = themeMode,
                 onThemeSelected = onThemeSelected,
                 languageMode = languageMode,
                 onLanguageSelected = onLanguageSelected,
+                onOpenInventory = { navController.goHome() },
+                onOpenAms = { navController.navigateTab(Routes.AMS) },
+                onOpenHistory = { navController.navigateTab(Routes.HISTORY) },
+                onOpenAnalysis = { navController.navigateTab(Routes.ANALYSIS) },
+                onOpenDataBackup = { navController.navigate(Routes.DATA_BACKUP) },
+            )
+        }
+        composable(Routes.DATA_BACKUP) {
+            DataBackupScreen(
+                viewModel = viewModel,
                 onBack = { navController.popBackStack() },
             )
         }
@@ -245,6 +340,7 @@ private fun SpoolbookRoot(
                 onLogPrint = { id -> navController.navigate(Routes.printAdd(id)) },
                 onAdjust = { id -> navController.navigate(Routes.adjustmentAdd(id)) },
                 onEditPrint = { id -> navController.navigate(Routes.printEdit(id)) },
+                onEditAmsPrint = { id -> navController.navigate(Routes.amsPrintEdit(id)) },
                 onEditAdjustment = { id -> navController.navigate(Routes.adjustmentEdit(id)) },
             )
         }
@@ -328,5 +424,15 @@ private fun SpoolbookRoot(
 private fun NavHostController.goHome() {
     if (!popBackStack(Routes.HOME, inclusive = false)) {
         navigate(Routes.HOME) { launchSingleTop = true }
+    }
+}
+
+private fun NavHostController.navigateTab(route: String) {
+    navigate(route) {
+        popUpTo(Routes.HOME) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
     }
 }

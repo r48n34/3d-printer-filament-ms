@@ -66,12 +66,21 @@ fun AdjustmentRecord.validationError(): String? {
     return null
 }
 
+fun AmsGroup.validationError(): String? {
+    if (id.isBlank()) return "An AMS group needs an ID."
+    if (name.isBlank()) return "An AMS group needs a name."
+    if (spoolIds.isEmpty()) return "Choose at least one spool for the AMS group."
+    if (spoolIds.distinct().size != spoolIds.size) return "An AMS group cannot contain the same spool twice."
+    return null
+}
+
 /** Returns the first invariant violation, if any. Valid data returns null. */
 fun InventorySnapshot.validationError(): String? {
     val spoolsById = spools.associateBy { it.id }
     if (spoolsById.size != spools.size) return "The spool list contains duplicate IDs."
     if (prints.map { it.id }.toSet().size != prints.size) return "The print history contains duplicate IDs."
     if (adjustments.map { it.id }.toSet().size != adjustments.size) return "The adjustment list contains duplicate IDs."
+    if (amsGroups.map { it.id }.toSet().size != amsGroups.size) return "The AMS group list contains duplicate IDs."
     spools.forEach { spool ->
         spool.validationError()?.let { return "Spool ${spool.name}: $it" }
     }
@@ -82,6 +91,9 @@ fun InventorySnapshot.validationError(): String? {
     adjustments.forEach { adjustment ->
         adjustment.validationError()?.let { return "Adjustment ${adjustment.reason}: $it" }
         if (adjustment.spoolId !in spoolsById) return "An adjustment contains a missing spool."
+    }
+    amsGroups.forEach { group ->
+        group.validationError()?.let { return "AMS group ${group.name}: $it" }
     }
     return null
 }

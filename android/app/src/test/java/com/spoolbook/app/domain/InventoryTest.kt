@@ -148,4 +148,40 @@ class InventoryTest {
         assertTrue(filterHistory(all, HistoryFilter(search = "refill"), zone).any { it.id == "a1" })
         assertFalse(filterHistory(all, HistoryFilter(search = "vase"), zone).any { it.id == "p2" && it.type == EntryType.ADJUSTMENT })
     }
+
+    @Test
+    fun extractUniqueBrandsDeduplicatesCaseInsensitivelyAndSorts() {
+        val spools =
+            listOf(
+                spool("1", brand = "  Polymaker "),
+                spool("2", brand = "bambu lab"),
+                spool("3", brand = "Bambu Lab", archivedAt = created),
+                spool("4", brand = "   "),
+                spool("5", brand = null),
+                spool("6", brand = "eSun"),
+            )
+        assertEquals(listOf("bambu lab", "eSun", "Polymaker"), extractUniqueBrands(spools))
+    }
+
+    @Test
+    fun extractUniqueLabelsAndFilterByLabelWorkCaseInsensitively() {
+        val s1 = spool("1").copy(labels = listOf(" Drybox A ", "Favorite"))
+        val s2 = spool("2", archivedAt = created).copy(labels = listOf("favorite", "AMS 1"))
+        assertEquals(listOf("AMS 1", "Drybox A", "Favorite"), extractUniqueLabels(listOf(s1, s2)))
+        assertEquals(
+            listOf("1"),
+            filterSpools(listOf(s1, s2), FilamentFilter(search = "drybox")).map { it.id },
+        )
+        assertEquals(
+            listOf("2", "1"),
+            filterSpools(
+                listOf(s1, s2),
+                FilamentFilter(label = "FAVORITE", status = SpoolStatusFilter.ALL),
+            ).map { it.id },
+        )
+        assertEquals(
+            listOf("1"),
+            filterSpools(listOf(s1, s2), FilamentFilter(label = "drybox a")).map { it.id },
+        )
+    }
 }

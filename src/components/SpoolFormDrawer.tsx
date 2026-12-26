@@ -1,4 +1,5 @@
 import {
+    Autocomplete,
     Button,
     ColorInput,
     Drawer,
@@ -11,10 +12,12 @@ import { DateInput } from "@mantine/dates";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { IconChevronDown } from "@tabler/icons-react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 
 import { createId, db } from "../db";
 import { type Material, MATERIALS, type Spool } from "../types";
+import { getUniqueBrands } from "../utils/filament";
 
 interface SpoolFormValues {
     name: string;
@@ -25,7 +28,6 @@ interface SpoolFormValues {
     brand: string;
     purchaseDate: string | null;
     purchasePrice: number | string;
-    purchaseCurrency: string;
     notes: string;
 }
 
@@ -34,6 +36,23 @@ interface SpoolFormDrawerProps {
     onClose: () => void;
     spool?: Spool;
 }
+
+const FILAMENT_COLOR_SWATCHES = [
+    "#111827",
+    "#f8fafc",
+    "#94a3b8",
+    "#475569",
+    "#dc2626",
+    "#ea580c",
+    "#eab308",
+    "#16a34a",
+    "#0d9488",
+    "#2563eb",
+    "#1d4ed8",
+    "#7c3aed",
+    "#db2777",
+    "#92400e",
+];
 
 const getInitialValues = (spool?: Spool): SpoolFormValues => ({
     name: spool?.name ?? "",
@@ -44,7 +63,6 @@ const getInitialValues = (spool?: Spool): SpoolFormValues => ({
     brand: spool?.brand ?? "",
     purchaseDate: spool?.purchaseDate ?? null,
     purchasePrice: spool?.purchasePrice ?? "",
-    purchaseCurrency: spool?.purchaseCurrency ?? "HKD",
     notes: spool?.notes ?? "",
 });
 
@@ -65,6 +83,12 @@ export function SpoolFormDrawer({
     spool,
 }: SpoolFormDrawerProps) {
     const [detailsOpen, setDetailsOpen] = useState(false);
+    const brandSuggestions =
+        useLiveQuery(
+            async () => getUniqueBrands(await db.spools.toArray()),
+            [],
+        ) ?? [];
+
     const form = useForm<SpoolFormValues>({
         mode: "controlled",
         initialValues: getInitialValues(spool),
@@ -82,11 +106,6 @@ export function SpoolFormDrawer({
                 value === "" || (typeof value === "number" && value >= 0)
                     ? null
                     : "Price cannot be negative",
-            purchaseCurrency: (value, values) =>
-                values.purchasePrice === "" ||
-                /^[a-zA-Z]{3}$/.test(value.trim())
-                    ? null
-                    : "Use a 3-letter currency code",
         },
     });
 
@@ -117,10 +136,6 @@ export function SpoolFormDrawer({
                 values.purchasePrice === ""
                     ? undefined
                     : Number(values.purchasePrice),
-            purchaseCurrency:
-                values.purchasePrice === ""
-                    ? undefined
-                    : values.purchaseCurrency.trim().toUpperCase(),
             notes: clean(values.notes),
             archivedAt: spool?.archivedAt,
             createdAt: spool?.createdAt ?? now,
@@ -171,13 +186,15 @@ export function SpoolFormDrawer({
                         label="Material"
                         data={[...MATERIALS]}
                         allowDeselect={false}
+                        searchable
+                        nothingFoundMessage="No matching material"
                         {...form.getInputProps("material")}
                     />
 
                     {form.values.material === "Other" ? (
                         <TextInput
                             label="Custom material"
-                            placeholder="e.g. PCTG"
+                            placeholder="e.g. POM"
                             withAsterisk
                             {...form.getInputProps("customMaterial")}
                         />
@@ -204,25 +221,18 @@ export function SpoolFormDrawer({
                                 id="spool-details"
                                 className="disclosure-content"
                             >
-                                <TextInput
+                                <Autocomplete
                                     label="Brand"
                                     placeholder="Optional"
+                                    data={brandSuggestions}
                                     {...form.getInputProps("brand")}
                                 />
                                 <ColorInput
                                     label="Filament color"
                                     placeholder="Choose or enter a color"
                                     format="hex"
-                                    swatches={[
-                                        "#111827",
-                                        "#f8fafc",
-                                        "#dc2626",
-                                        "#ea580c",
-                                        "#eab308",
-                                        "#16a34a",
-                                        "#2563eb",
-                                        "#7c3aed",
-                                    ]}
+                                    swatches={FILAMENT_COLOR_SWATCHES}
+                                    swatchesPerRow={7}
                                     {...form.getInputProps("color")}
                                 />
                                 <DateInput
@@ -232,21 +242,13 @@ export function SpoolFormDrawer({
                                     valueFormat="D MMM YYYY"
                                     {...form.getInputProps("purchaseDate")}
                                 />
-                                <div className="field-grid field-grid--price">
-                                    <NumberInput
-                                        label="Purchase price"
-                                        min={0}
-                                        decimalScale={2}
-                                        {...form.getInputProps("purchasePrice")}
-                                    />
-                                    <TextInput
-                                        label="Currency"
-                                        maxLength={3}
-                                        {...form.getInputProps(
-                                            "purchaseCurrency",
-                                        )}
-                                    />
-                                </div>
+                                <NumberInput
+                                    label="Purchase price"
+                                    placeholder="Optional"
+                                    min={0}
+                                    decimalScale={2}
+                                    {...form.getInputProps("purchasePrice")}
+                                />
                                 <Textarea
                                     label="Notes"
                                     placeholder="Storage location, batch, or other details"

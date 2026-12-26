@@ -3,6 +3,7 @@ package com.spoolbook.app.backup
 import com.spoolbook.app.data.InventorySnapshot
 import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.AdjustmentRecord
+import com.spoolbook.app.domain.AmsGroup
 import com.spoolbook.app.domain.FilamentMaterial
 import com.spoolbook.app.domain.PrintRecord
 import com.spoolbook.app.domain.Spool
@@ -228,14 +229,15 @@ class BackupCodecTest {
                 customMaterial = "Carbon fibre nylon",
                 color = "#FF8800",
                 brand = "Polymaker",
+                labels = listOf("Drybox", "Matte"),
                 purchaseDate = LocalDate.of(2026, 1, 2),
                 purchasePrice = 199.95,
-                purchaseCurrency = "HKD",
+                purchaseCurrency = null,
                 notes = "Keep sealed",
                 archivedAt = Instant.parse("2026-07-21T00:00:00Z"),
                 updatedAt = Instant.parse("2026-07-21T00:00:00Z"),
             )
-        val fullPrint = print.copy(notes = "Two per plate")
+        val fullPrint = print.copy(notes = "Two per plate", amsPrintId = "ams-batch-1")
         val adjustment =
             AdjustmentRecord(
                 id = "adjustment-1",
@@ -248,7 +250,16 @@ class BackupCodecTest {
                 createdAt = Instant.parse("2026-07-20T12:00:00Z"),
                 updatedAt = Instant.parse("2026-07-20T12:00:00Z"),
             )
-        val snapshot = InventorySnapshot(listOf(fullSpool), listOf(fullPrint), listOf(adjustment))
+        val group =
+            AmsGroup(
+                id = "ams-group-1",
+                name = "AMS 1",
+                spoolIds = listOf(spool.id),
+                notes = "Primary unit",
+                createdAt = Instant.parse("2026-07-20T10:00:00Z"),
+                updatedAt = Instant.parse("2026-07-20T10:00:00Z"),
+            )
+        val snapshot = InventorySnapshot(listOf(fullSpool), listOf(fullPrint), listOf(adjustment), listOf(group))
         val encoded = BackupCodec.encode(snapshot, exportedAt)
         val root = Json.parseToJsonElement(encoded) as JsonObject
         assertEquals("spoolbook", (root["app"] as JsonPrimitive).content)
@@ -256,6 +267,7 @@ class BackupCodecTest {
         assertTrue(root.containsKey("spools"))
         assertFalse((root["spools"] as kotlinx.serialization.json.JsonArray)[0].jsonObject.containsKey("nullField"))
         assertFalse(root.toString().contains(":\"null\"") || encoded.contains(": null"))
+        assertFalse(encoded.contains("purchaseCurrency"))
         val decoded = validResult(encoded)
         assertEquals(snapshot, decoded.snapshot)
         assertEquals(exportedAt, decoded.exportedAt)
@@ -263,6 +275,21 @@ class BackupCodecTest {
         assertEquals(1, preview.archivedSpoolCount)
         assertEquals(0, preview.activeSpoolCount)
         assertEquals(1, preview.adjustmentCount)
+    }
+
+    @Test
+    fun parsesExpandedMaterialsAndLegacyPurchaseCurrency() {
+        val withNewMaterialAndLegacyCurrency =
+            validWebBackup.replace(
+                "\"material\": \"PETG\",",
+                "\"material\": \"PLA-CF\", \"purchasePrice\": 180, \"purchaseCurrency\": \"HKD\",",
+            )
+        val parsed = validResult(withNewMaterialAndLegacyCurrency)
+        val parsedSpool = parsed.snapshot.spools.single()
+        assertEquals(FilamentMaterial.PLA_CF, parsedSpool.material)
+        assertEquals(180.0, parsedSpool.purchasePrice!!, 0.0)
+        val reEncoded = BackupCodec.encode(parsed.snapshot, exportedAt)
+        assertFalse(reEncoded.contains("purchaseCurrency"))
     }
 
     private val kotlinx.serialization.json.JsonElement.jsonObject: JsonObject

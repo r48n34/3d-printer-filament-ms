@@ -9,18 +9,11 @@ export const formatDateTime = (value: string) =>
 export const formatDate = (value?: string) =>
     value ? dayjs(value).format("D MMM YYYY") : "—";
 
-export const formatMoney = (value: number, currency = "HKD") => {
-    try {
-        return new Intl.NumberFormat("en-HK", {
-            style: "currency",
-            currency: currency.toUpperCase(),
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        }).format(value);
-    } catch {
-        return `${currency.toUpperCase()} ${value.toFixed(2)}`;
-    }
-};
+export const formatPrice = (value: number) =>
+    new Intl.NumberFormat("en-HK", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(value);
 
 export const dateTimeInputValue = (value = new Date().toISOString()) =>
     dayjs(value).format("YYYY-MM-DD HH:mm:ss");

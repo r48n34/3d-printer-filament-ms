@@ -1,7 +1,7 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { db } from "../db";
-import type { FilamentBackup } from "../types";
+import { type FilamentBackup, MATERIALS } from "../types";
 
 const optionalText = z.string().optional();
 
@@ -9,10 +9,11 @@ const spoolSchema = z.object({
     id: z.string().min(1),
     name: z.string().min(1),
     initialWeightG: z.number().positive(),
-    material: z.enum(["PLA", "PETG", "TPU", "ABS", "ASA", "Other"]).optional(),
+    material: z.enum(MATERIALS).optional(),
     customMaterial: optionalText,
     color: optionalText,
     brand: optionalText,
+    labels: z.array(z.string()).optional(),
     purchaseDate: optionalText,
     purchasePrice: z.number().nonnegative().optional(),
     purchaseCurrency: optionalText,
@@ -29,6 +30,16 @@ const printSchema = z.object({
     quantity: z.number().int().positive(),
     gramsPerItem: z.number().positive(),
     printedAt: z.string().min(1),
+    notes: optionalText,
+    amsPrintId: optionalText,
+    createdAt: z.string().min(1),
+    updatedAt: z.string().min(1),
+});
+
+const amsGroupSchema = z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    spoolIds: z.array(z.string().min(1)).min(1),
     notes: optionalText,
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),
@@ -52,6 +63,7 @@ const backupSchema = z.object({
     spools: z.array(spoolSchema),
     prints: z.array(printSchema),
     adjustments: z.array(adjustmentSchema),
+    amsGroups: z.array(amsGroupSchema).optional(),
 });
 
 const ensureUniqueIds = (items: Array<{ id: string }>, label: string) => {
@@ -76,6 +88,9 @@ export const parseBackup = (source: string): FilamentBackup => {
     ensureUniqueIds(backup.spools, "The spool list");
     ensureUniqueIds(backup.prints, "The print history");
     ensureUniqueIds(backup.adjustments, "The adjustment list");
+    if (backup.amsGroups) {
+        ensureUniqueIds(backup.amsGroups, "The AMS group list");
+    }
 
     const spoolIds = new Set(backup.spools.map(({ id }) => id));
     const orphaned = [...backup.prints, ...backup.adjustments].find(
@@ -87,14 +102,20 @@ export const parseBackup = (source: string): FilamentBackup => {
     return backup;
 };
 
-export const createBackup = async (): Promise<FilamentBackup> => ({
-    app: "spoolbook",
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    spools: await db.spools.toArray(),
-    prints: await db.prints.toArray(),
-    adjustments: await db.adjustments.toArray(),
-});
+export const createBackup = async (): Promise<FilamentBackup> => {
+    const amsGroups = await db.amsGroups.toArray();
+    return {
+        app: "spoolbook",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        spools: (await db.spools.toArray()).map(
+            ({ purchaseCurrency: _ignored, ...spool }) => spool,
+        ),
+        prints: await db.prints.toArray(),
+        adjustments: await db.adjustments.toArray(),
+        ...(amsGroups.length > 0 ? { amsGroups } : {}),
+    };
+};
 
 export const replaceWithBackup = async (backup: FilamentBackup) => {
     await db.transaction(
@@ -102,15 +123,20 @@ export const replaceWithBackup = async (backup: FilamentBackup) => {
         db.spools,
         db.prints,
         db.adjustments,
+        db.amsGroups,
         async () => {
             await Promise.all([
                 db.spools.clear(),
                 db.prints.clear(),
                 db.adjustments.clear(),
+                db.amsGroups.clear(),
             ]);
             await db.spools.bulkAdd(backup.spools);
             await db.prints.bulkAdd(backup.prints);
             await db.adjustments.bulkAdd(backup.adjustments);
+            if (backup.amsGroups?.length) {
+                await db.amsGroups.bulkAdd(backup.amsGroups);
+            }
         },
     );
 };

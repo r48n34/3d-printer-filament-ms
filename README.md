@@ -23,7 +23,7 @@ It runs as an installable **offline PWA** and as a **native Android app** built 
 
 | Your filament shelf | Every change, explained | Around in light and dark |
 | --- | --- | --- |
-| ![Spoolbook inventory in light mode](docs/screenshots/02-home-inventory.png) | ![Spool ledger and costing on an Ink PLA spool](docs/screenshots/05-spool-detail.png) | ![Spoolbook spools widgets in Light and Dark](store/assets/phone-05.png) |
+| ![Spoolbook inventory in light mode](docs/screenshots/02-home-inventory.png) | ![Spool ledger and costing on an Ink PLA spool](docs/screenshots/05-spool-detail.png) | ![Spoolbook spools widgets in Light and Dark](store/assets/phone-06.png) |
 
 The home-screen widget comes in **five responsive layouts**. It follows the same Light / Dark / System default choice as the app.
 
@@ -81,7 +81,7 @@ Spoolbook is open source under the [MIT License](LICENSE). The PWA and Android a
 
 The standalone Gradle project in [`android/`](android/README.md) uses Kotlin, Material 3, Navigation Compose, Room, Glance and WorkManager. It targets Android 8.0+ (minimum API 26), compiles against API 36, and is not a WebView wrapper.
 
-- Browse the [light](docs/screenshots/widget-sizes.png) and [dark](docs/screenshots/widget-dark-sizes.png) widget galleries and the [appearance selector](docs/screenshots/appearance-dark.png).
+- Browse the [light](docs/screenshots/widget-sizes.png) and [dark](docs/screenshots/widget-dark-sizes.png) widget galleries and the [Settings screen](docs/screenshots/settings-dark.png).
 - Read architecture, local build steps and manual verification in [android/README.md](android/README.md).
 - A Play Store listing is being prepared; the copy, artwork, privacy page and operator checklist are in [store/README.md](store/README.md). A public Play link will be added only after it exists.
 
@@ -110,8 +110,8 @@ Use the app’s **Data & backup** page to export before clearing site data. The 
 
 | Surface | Verified locally |
 | --- | --- |
-| Android JVM | 45 tests: ledger math and costing, filters, widget layout/formatting/tap requests, backup codec, numeric invariants, optimistic saves, appearance resolution and both widget palettes |
-| Android instrumentation | 7 Room tests on Android 15 (API 35): cascades, transactional replacement/rollback, idempotent retries, stale edit/delete conflicts, concurrent compare-and-set and archived-spool checks |
+| Android JVM | 68 tests: ledger math and costing, extreme rounding, sign-preserving percentages, analytics breakdowns, CSV codec, filters, widget layout/formatting/tap requests, backup codec (incl. labels & AMS groups), numeric invariants, optimistic saves, appearance and language resolution and both widget palettes |
+| Android instrumentation | 19 tests on Android 15 (API 35): Room cascades, transactional replacement/rollback, idempotent retries, stale edit/delete conflicts, concurrent compare-and-set, archived-spool checks, Compose accessibility and localized resources |
 | Web | 21 Vitest tests across 5 files; TypeScript typecheck, production build and lint |
 | Formatting and analysis | `ktlint`, Android lint, Oxlint and Oxfmt checks configured in the repository |
 | Manual QA | Light, Dark and System default app/widget switching; all five widget layouts in both palettes; empty, overflowing, healthy, low and below-zero stock; widget row and quick-log actions |
@@ -135,11 +135,12 @@ pnpm build
 | --- | --- |
 | [Android guide](android/README.md) | Android features, architecture, versions, tests and manual checks |
 | [Breakdown of widget material](android/README.md#home-screen-widget--spoolbook-spools) | Responsive layouts, actions and widget refresh model |
-| [CHANGELOG.md](CHANGELOG.md) | User-facing release history, currently the 1.2.0 launch release |
+| [CHANGELOG.md](CHANGELOG.md) | User-facing release history, currently the 1.3.0 launch release |
 | [store/README.md](store/README.md) | Launch-kit index: final Play copy, artwork, privacy and checklist |
-| [store/play-listing.md](store/play-listing.md) | Copy-paste app name, descriptions, release notes and graphic alt text |
+| [store/play-listing.md](store/play-listing.md) | Copy-paste English app name, descriptions, release notes and graphic alt text |
+| [store/play-listing-localized.md](store/play-listing-localized.md) | Copy-paste `zh-TW`, `zh-CN` and `ja-JP` Play Store listings |
 | [store/publishing-checklist.md](store/publishing-checklist.md) | GitHub-to-Play operator steps, signing guidance and staged rollout |
-| [store/data-safety.md](store/data-safety.md) | Factual worksheet for the Play Data safety form |
+| [store/data-safety.md](store/data-safety.md) | Factual worksheet for Play Data safety and App Content declarations |
 | [docs/privacy.html](docs/privacy.html) | Self-contained privacy policy ready for static hosting |
 | [LICENSE](LICENSE) | MIT license · Copyright © 2026 Reemo Studio |
 

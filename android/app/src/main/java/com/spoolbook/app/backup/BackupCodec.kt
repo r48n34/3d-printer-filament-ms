@@ -3,10 +3,12 @@ package com.spoolbook.app.backup
 import com.spoolbook.app.data.InventorySnapshot
 import com.spoolbook.app.domain.AdjustmentKind
 import com.spoolbook.app.domain.AdjustmentRecord
+import com.spoolbook.app.domain.AmsGroup
 import com.spoolbook.app.domain.FilamentMaterial
 import com.spoolbook.app.domain.InventoryLimits
 import com.spoolbook.app.domain.PrintRecord
 import com.spoolbook.app.domain.Spool
+import com.spoolbook.app.domain.normalizeLabels
 import com.spoolbook.app.domain.validationError
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -31,6 +33,7 @@ data class SpoolDto(
     val customMaterial: String? = null,
     val color: String? = null,
     val brand: String? = null,
+    val labels: List<String>? = null,
     val purchaseDate: String? = null,
     val purchasePrice: Double? = null,
     val purchaseCurrency: String? = null,
@@ -48,6 +51,17 @@ data class PrintDto(
     val quantity: Int? = null,
     val gramsPerItem: Double? = null,
     val printedAt: String? = null,
+    val notes: String? = null,
+    val amsPrintId: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+)
+
+@Serializable
+data class AmsGroupDto(
+    val id: String? = null,
+    val name: String? = null,
+    val spoolIds: List<String>? = null,
     val notes: String? = null,
     val createdAt: String? = null,
     val updatedAt: String? = null,
@@ -74,6 +88,7 @@ data class BackupDto(
     val spools: List<SpoolDto>? = null,
     val prints: List<PrintDto>? = null,
     val adjustments: List<AdjustmentDto>? = null,
+    val amsGroups: List<AmsGroupDto>? = null,
 )
 
 data class ValidatedBackup(
@@ -157,9 +172,10 @@ object BackupCodec {
                             customMaterial = spool.customMaterial,
                             color = spool.color,
                             brand = spool.brand,
+                            labels = spool.labels.takeIf { it.isNotEmpty() },
                             purchaseDate = spool.purchaseDate?.toString(),
                             purchasePrice = spool.purchasePrice,
-                            purchaseCurrency = spool.purchaseCurrency,
+                            purchaseCurrency = null,
                             notes = spool.notes,
                             archivedAt = spool.archivedAt?.toString(),
                             createdAt = spool.createdAt.toString(),
@@ -176,6 +192,7 @@ object BackupCodec {
                             gramsPerItem = print.gramsPerItem,
                             printedAt = print.printedAt.toString(),
                             notes = print.notes,
+                            amsPrintId = print.amsPrintId,
                             createdAt = print.createdAt.toString(),
                             updatedAt = print.updatedAt.toString(),
                         )
@@ -194,6 +211,19 @@ object BackupCodec {
                             updatedAt = adjustment.updatedAt.toString(),
                         )
                     },
+                amsGroups =
+                    snapshot.amsGroups
+                        .takeIf { it.isNotEmpty() }
+                        ?.map { group ->
+                            AmsGroupDto(
+                                id = group.id,
+                                name = group.name,
+                                spoolIds = group.spoolIds,
+                                notes = group.notes,
+                                createdAt = group.createdAt.toString(),
+                                updatedAt = group.updatedAt.toString(),
+                            )
+                        },
             )
         val text = json.encodeToString(dto)
         require(text.length <= MAX_BACKUP_CHARACTERS) { "This inventory exceeds the backup import limit." }
@@ -234,21 +264,23 @@ object BackupCodec {
         }
     }
 
-    private val TOP_LEVEL_OPTIONAL = emptySet<String>()
+    private val TOP_LEVEL_OPTIONAL = setOf("amsGroups")
     private val SPOOL_OPTIONAL =
         setOf(
             "material",
             "customMaterial",
             "color",
             "brand",
+            "labels",
             "purchaseDate",
             "purchasePrice",
             "purchaseCurrency",
             "notes",
             "archivedAt",
         )
-    private val PRINT_OPTIONAL = setOf("notes")
+    private val PRINT_OPTIONAL = setOf("notes", "amsPrintId")
     private val ADJUSTMENT_OPTIONAL = setOf("notes")
+    private val AMS_GROUP_OPTIONAL = setOf("notes")
 
     private fun rejectExplicitNulls(
         obj: JsonObject,
@@ -338,6 +370,7 @@ object BackupCodec {
                     customMaterial = dtoSpool.customMaterial,
                     color = dtoSpool.color,
                     brand = dtoSpool.brand,
+                    labels = normalizeLabels(dtoSpool.labels.orEmpty()),
                     purchaseDate = purchaseDate,
                     purchasePrice = price,
                     purchaseCurrency = dtoSpool.purchaseCurrency,
@@ -368,7 +401,19 @@ object BackupCodec {
             val printedAt = parseInstant(dtoPrint.printedAt) ?: return invalid("$prefix: printedAt must be a valid ISO-8601 timestamp.")
             val createdAt = parseInstant(dtoPrint.createdAt) ?: return invalid("$prefix: createdAt must be a valid ISO-8601 timestamp.")
             val updatedAt = parseInstant(dtoPrint.updatedAt) ?: return invalid("$prefix: updatedAt must be a valid ISO-8601 timestamp.")
-            prints += PrintRecord(id, spoolId, project, quantity, grams, printedAt, dtoPrint.notes, createdAt, updatedAt)
+            prints +=
+                PrintRecord(
+                    id = id,
+                    spoolId = spoolId,
+                    projectName = project,
+                    quantity = quantity,
+                    gramsPerItem = grams,
+                    printedAt = printedAt,
+                    notes = dtoPrint.notes,
+                    createdAt = createdAt,
+                    updatedAt = updatedAt,
+                    amsPrintId = dtoPrint.amsPrintId?.takeIf { it.isNotBlank() },
+                )
         }
         val adjustments = ArrayList<AdjustmentRecord>(adjustmentDtos.size)
         adjustmentDtos.forEachIndexed { index, dtoAdjustment ->
@@ -394,14 +439,44 @@ object BackupCodec {
                 parseInstant(dtoAdjustment.updatedAt) ?: return invalid("$prefix: updatedAt must be a valid ISO-8601 timestamp.")
             adjustments += AdjustmentRecord(id, spoolId, kind, amount, reason, adjustedAt, dtoAdjustment.notes, createdAt, updatedAt)
         }
+        val amsGroupDtos = dto.amsGroups.orEmpty()
+        val amsGroups = ArrayList<AmsGroup>(amsGroupDtos.size)
+        val rawGroups = root["amsGroups"] as? kotlinx.serialization.json.JsonArray
+        amsGroupDtos.forEachIndexed { index, dtoGroup ->
+            val rawItem = rawGroups?.getOrNull(index) as? JsonObject
+            if (rawItem != null) {
+                rejectExplicitNulls(rawItem, AMS_GROUP_OPTIONAL)?.let { return invalid("amsGroups[$index]: $it") }
+            }
+            val prefix = "AMS group ${index + 1}"
+            val id = required(dtoGroup.id, prefix, "id")
+            val name = required(dtoGroup.name, prefix, "name")
+            val spoolIds =
+                dtoGroup.spoolIds
+                    ?.filter { it.isNotBlank() }
+                    ?.distinct()
+                    .orEmpty()
+            if (spoolIds.isEmpty()) return invalid("$prefix: spoolIds must not be empty.")
+            val createdAt = parseInstant(dtoGroup.createdAt) ?: return invalid("$prefix: createdAt must be a valid ISO-8601 timestamp.")
+            val updatedAt = parseInstant(dtoGroup.updatedAt) ?: return invalid("$prefix: updatedAt must be a valid ISO-8601 timestamp.")
+            amsGroups +=
+                AmsGroup(
+                    id = id,
+                    name = name,
+                    spoolIds = spoolIds,
+                    notes = dtoGroup.notes,
+                    createdAt = createdAt,
+                    updatedAt = updatedAt,
+                )
+        }
         if (spools.map { it.id }.toSet().size != spools.size) return invalid("The spool list contains duplicate IDs.")
         if (prints.map { it.id }.toSet().size != prints.size) return invalid("The print history contains duplicate IDs.")
         if (adjustments.map { it.id }.toSet().size != adjustments.size) return invalid("The adjustment list contains duplicate IDs.")
+        if (amsGroups.map { it.id }.toSet().size != amsGroups.size) return invalid("The AMS group list contains duplicate IDs.")
         val spoolIds = spools.map { it.id }.toSet()
         if (prints.any { it.spoolId !in spoolIds } || adjustments.any { it.spoolId !in spoolIds }) {
             return invalid("The backup contains history for a missing spool.")
         }
-        val snapshot = InventorySnapshot(spools, prints, adjustments)
+        val snapshot = InventorySnapshot(spools, prints, adjustments, amsGroups)
         snapshot.validationError()?.let { return invalid(it) }
         return BackupParseResult.Valid(ValidatedBackup(snapshot, exportedAt))
     }

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -31,6 +30,78 @@ CHROME_CANDIDATES = [
     Path("/usr/bin/chromium"),
     Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
 ]
+
+# Full-bleed unrounded square version of docs/spoolbook-icon.svg for Google Play's
+# 512x512 hi-res store icon (Play applies its own rounded mask and drop shadow).
+PLAY_STORE_SQUARE_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <defs>
+    <linearGradient id="sbBg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#192A40" />
+      <stop offset="0.52" stop-color="#0F1C2D" />
+      <stop offset="1" stop-color="#0A1320" />
+    </linearGradient>
+    <radialGradient id="sbBlue" cx="18" cy="14" r="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4A82F0" stop-opacity="0.44" />
+      <stop offset="1" stop-color="#4A82F0" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sbMint" cx="94" cy="96" r="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3BB698" stop-opacity="0.34" />
+      <stop offset="1" stop-color="#3BB698" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sbTop" x1="28" y1="24" x2="80" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" />
+      <stop offset="0.6" stop-color="#DCEBFF" />
+      <stop offset="1" stop-color="#9FC1F2" />
+    </linearGradient>
+    <linearGradient id="sbBot" x1="28" y1="62" x2="80" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6A9BE8" />
+      <stop offset="0.5" stop-color="#3C70D8" />
+      <stop offset="1" stop-color="#234CB0" />
+    </linearGradient>
+    <linearGradient id="sbCore" x1="34" y1="40" x2="74" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3B72EA" />
+      <stop offset="0.5" stop-color="#5B95FF" />
+      <stop offset="1" stop-color="#30D1A9" />
+    </linearGradient>
+    <linearGradient id="sbCard" x1="0" y1="0" x2="23" y2="25" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6FAFF" />
+      <stop offset="1" stop-color="#D2E3FA" />
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" fill="url(#sbBg)" />
+  <path
+    d="M12,0v108M24,0v108M36,0v108M48,0v108M60,0v108M72,0v108M84,0v108M96,0v108M0,12h108M0,24h108M0,36h108M0,48h108M0,60h108M0,72h108M0,84h108M0,96h108"
+    fill="none"
+    stroke="#B7D4F5"
+    stroke-opacity="0.09"
+    stroke-width="0.65"
+  />
+  <rect width="108" height="108" fill="url(#sbBlue)" />
+  <rect width="108" height="108" fill="url(#sbMint)" />
+  <g transform="translate(0.5 1.0) translate(54 54) scale(0.90) translate(-54 -54)">
+    <ellipse cx="52" cy="83" rx="26" ry="7" fill="#040A12" fill-opacity="0.48" />
+    <path d="M26,64.5v4.2c0,7 11.6,12.6 26,12.6s26,-5.6 26,-12.6v-4.2z" fill="#1B3A8A" />
+    <ellipse cx="52" cy="64.5" rx="26" ry="12.6" fill="url(#sbBot)" />
+    <path d="M32,37v26c0,5.2 9,9.5 20,9.5s20,-4.3 20,-9.5v-26z" fill="url(#sbCore)" />
+    <path d="M32.4,44.5c0,5.1 8.8,9.2 19.6,9.2s19.6,-4.1 19.6,-9.2" fill="none" stroke="#DCEBFF" stroke-opacity="0.42" stroke-width="1.6" />
+    <path d="M32.4,50.8c0,5.1 8.8,9.2 19.6,9.2s19.6,-4.1 19.6,-9.2" fill="none" stroke="#0C2057" stroke-opacity="0.28" stroke-width="1.4" />
+    <path d="M32.4,57.1c0,5.1 8.8,9.2 19.6,9.2s19.6,-4.1 19.6,-9.2" fill="none" stroke="#A7F5DF" stroke-opacity="0.65" stroke-width="1.8" />
+    <path d="M26,35.5v3.8c0,7 11.6,12.6 26,12.6s26,-5.6 26,-12.6v-3.8z" fill="#9BBCEF" />
+    <ellipse cx="52" cy="35.5" rx="26" ry="12.6" fill="url(#sbTop)" />
+    <ellipse cx="52" cy="35.5" rx="9.2" ry="4.5" fill="#183268" />
+    <ellipse cx="52" cy="36.2" rx="6.2" ry="3.0" fill="#0D1D3D" />
+    <ellipse cx="52" cy="35.5" rx="18.2" ry="8.7" fill="none" stroke="#2A58C7" stroke-opacity="0.22" stroke-width="1.1" />
+    <ellipse cx="52" cy="35.5" rx="22.8" ry="10.9" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="0.9" />
+    <g transform="translate(59, 53)">
+      <rect x="1" y="2.5" width="23" height="25" rx="5.5" fill="#040A12" fill-opacity="0.38" />
+      <rect width="23" height="25" rx="5.5" fill="url(#sbCard)" stroke="#FFFFFF" stroke-width="0.9" />
+      <rect x="4.5" y="6" width="14" height="2.6" rx="1.3" fill="#2556D8" />
+      <rect x="4.5" y="11.2" width="10" height="2.4" rx="1.2" fill="#638CE8" />
+      <rect x="4.5" y="16.4" width="12.5" height="2.4" rx="1.2" fill="#28A988" />
+    </g>
+  </g>
+</svg>
+"""
 
 
 def chrome() -> str:
@@ -55,7 +126,10 @@ def base_css(width: int, height: int, transparent: bool = False) -> str:
     }}
     * {{ box-sizing: border-box; }}
     html, body {{ margin: 0; width: {width}px; height: {height}px; overflow: hidden; background: {background}; }}
-    body {{ font-family: 'Instrument Sans', 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }}
+    body {{
+      font-family: 'Instrument Sans', 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft YaHei UI', 'Meiryo', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }}
     """
 
 
@@ -86,10 +160,7 @@ def render(name: str, width: int, height: int, html: str, output: Path, transpar
     if result.returncode != 0 or not shot.exists():
         raise RuntimeError(f"Could not render {name}: {result.stderr.decode(errors='replace')[-1500:]}")
     image = Image.open(shot)
-    if transparent:
-        image = image.convert("RGBA")
-    else:
-        image = image.convert("RGB")
+    image = image.convert("RGBA") if transparent else image.convert("RGB")
     if image.size != (width, height):
         raise RuntimeError(f"{name}: expected {(width, height)}, got {image.size}")
     image.save(output, optimize=True)
@@ -188,7 +259,7 @@ def screenshot(
     render(f"phone-{number:02d}", 1080, 1920, body, STORE / f"phone-{number:02d}.png")
 
 
-def widget_duo() -> None:
+def widget_duo(number: int = 6) -> None:
     html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
     {base_css(1080, 1920)}
     body {{ position: relative; color: #F2F7FE; background:
@@ -200,11 +271,11 @@ def widget_duo() -> None:
     h1 {{ margin: 0; font-size: 64px; line-height: 1.06; letter-spacing: -2px; font-weight: 700; max-width: 920px; }}
     p {{ margin: 20px 0 0; font-size: 29px; line-height: 1.3; color: #B8C9DD; max-width: 900px; }}
     .widget {{ position: absolute; display: block; }}
-    .light {{ width: 640px; left: 53px; top: 407px; transform: rotate(-2.4deg); filter: drop-shadow(0 34px 36px rgba(0,0,0,.48)); }}
-    .dark {{ width: 640px; left: 392px; top: 821px; transform: rotate(2.3deg); filter: drop-shadow(0 38px 42px rgba(0,0,0,.58)); }}
-    .label {{ position: absolute; top: 386px; left: 74px; font-size: 22px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #A8C4FF; }}
-    .label.d {{ top: 1562px; left: 740px; color: #8EDCC5; }}
-    .foot {{ position: absolute; bottom: 63px; left: 70px; right: 70px; font-size: 27px; color: #B8C9DD; }}
+    .light {{ width: 640px; left: 53px; top: 430px; transform: rotate(-2.4deg); filter: drop-shadow(0 34px 36px rgba(0,0,0,.48)); }}
+    .dark {{ width: 640px; left: 392px; top: 850px; transform: rotate(2.3deg); filter: drop-shadow(0 38px 42px rgba(0,0,0,.58)); }}
+    .label {{ position: absolute; top: 382px; left: 72px; font-size: 22px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #A8C4FF; }}
+    .label.d {{ top: 1472px; right: 72px; text-align: right; color: #8EDCC5; }}
+    .foot {{ position: absolute; bottom: 86px; left: 70px; right: 70px; font-size: 27px; color: #B8C9DD; }}
     .foot b {{ color: #F2F7FE; font-weight: 600; }}
     </style></head><body><div class="dots"></div><div class="caption"><h1>Your shelf, on your home screen.</h1><p>Five responsive glass layouts for the spools that need your attention.</p></div>
     <div class="label">Light</div>
@@ -213,12 +284,12 @@ def widget_duo() -> None:
     <div class="label d">Dark</div>
     <div class="foot"><b>Tap to open a ledger.</b> Tap + to log a print against that spool.</div>
     </body></html>"""
-    render("phone-05-widgets", 1080, 1920, html, STORE / "phone-05.png")
+    render(f"phone-{number:02d}-widgets", 1080, 1920, html, STORE / f"phone-{number:02d}.png")
 
 
-def appearance_duo() -> None:
-    light = (SCREENSHOTS / "appearance-light.png").as_uri()
-    dark = (SCREENSHOTS / "appearance-dark.png").as_uri()
+def settings_duo(number: int = 7) -> None:
+    light = (SCREENSHOTS / "settings-light.png").as_uri()
+    dark = (SCREENSHOTS / "settings-dark.png").as_uri()
     html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
     {base_css(1080, 1920)}
     body {{ position: relative; color: #F2F7FE; background:
@@ -226,24 +297,26 @@ def appearance_duo() -> None:
       radial-gradient(650px 620px at 100% 90%, rgba(55,167,146,.26), transparent 72%),
       linear-gradient(155deg,#0C1521 0%,#0D1723 100%); overflow: hidden; }}
     .caption {{ position: absolute; top: 76px; left: 70px; right: 70px; }}
-    h1 {{ margin: 0; font-size: 63px; line-height: 1.05; letter-spacing: -2px; font-weight: 700; max-width: 950px; }}
-    p {{ margin: 20px 0 0; font-size: 29px; line-height: 1.3; color: #B8C9DD; max-width: 930px; }}
-    .phone {{ position: absolute; width: 444px; height: 987px; border-radius: 36px; overflow: hidden; box-shadow: 0 0 0 2px rgba(199,222,250,.24), 0 30px 55px rgba(0,0,0,.48); }}
-    .a {{ top: 503px; left: 69px; transform: rotate(-2deg); }}
-    .b {{ top: 551px; left: 566px; transform: rotate(2deg); }}
-    .phone img {{ width: 444px; height: 987px; object-fit: cover; display: block; }}
-    .label {{ position: absolute; top: 1568px; font-size: 25px; font-weight: 600; }}
-    .la {{ left: 275px; color: #D9E6FF; }}
-    .lb {{ left: 779px; color: #C0F0E3; }}
-    .foot {{ position: absolute; left: 70px; right: 70px; bottom: 118px; text-align: center; color: #B8C9DD; font-size: 28px; }}
+    h1 {{ margin: 0; font-size: 62px; line-height: 1.05; letter-spacing: -2px; font-weight: 700; max-width: 950px; }}
+    p {{ margin: 20px 0 0; font-size: 26px; line-height: 1.32; color: #B8C9DD; max-width: 940px; }}
+    .phone {{ position: absolute; width: 444px; height: 987px; border-radius: 36px; overflow: hidden;
+      background: #0A1320;
+      box-shadow: 0 0 0 2px rgba(199,222,250,.24), 0 30px 55px rgba(0,0,0,.48); }}
+    .a {{ top: 470px; left: 69px; transform: rotate(-2deg); background: #F5F6F8; }}
+    .b {{ top: 516px; left: 566px; transform: rotate(2deg); }}
+    .phone img {{ width: 444px; height: 987px; object-fit: contain; display: block; }}
+    .label {{ position: absolute; top: 1545px; font-size: 25px; font-weight: 600; width: 444px; text-align: center; }}
+    .la {{ left: 69px; color: #D9E6FF; }}
+    .lb {{ left: 566px; color: #C0F0E3; }}
+    .foot {{ position: absolute; left: 70px; right: 70px; bottom: 112px; text-align: center; color: #B8C9DD; font-size: 27px; }}
     .foot b {{ color: #F2F7FE; font-weight: 600; }}
-    </style></head><body><div class="caption"><h1>Light. Dark. Or let Android decide.</h1><p>One appearance preference for the whole app and every home-screen widget.</p></div>
-    <div class="phone a"><img src="{light}" alt="Appearance settings in light theme"></div>
-    <div class="phone b"><img src="{dark}" alt="Appearance settings in dark theme"></div>
+    </style></head><body><div class="caption"><h1>Light, dark, and four languages.</h1><p>Appearance, English, 繁體中文, 简体中文 &amp; 日本語 in Settings.</p></div>
+    <div class="phone a"><img src="{light}" alt="Settings screen in light theme"></div>
+    <div class="phone b"><img src="{dark}" alt="Settings screen in dark theme"></div>
     <div class="label la">Light</div><div class="label lb">Dark</div>
-    <div class="foot"><b>Changes apply immediately.</b> System default follows the device.</div>
+    <div class="foot"><b>Changes apply immediately</b> to the app and every widget.</div>
     </body></html>"""
-    render("phone-06-appearance", 1080, 1920, html, STORE / "phone-06.png")
+    render(f"phone-{number:02d}-settings", 1080, 1920, html, STORE / f"phone-{number:02d}.png")
 
 
 def main() -> None:
@@ -253,22 +326,55 @@ def main() -> None:
     try:
         extract_widgets()
 
-        icon = f"""<!doctype html><html><head><style>{base_css(512, 512, transparent=True)}
-        html, body {{ background: transparent !important; }}
+        square_icon_svg = BUILD / "store-icon-square.svg"
+        square_icon_svg.write_text(PLAY_STORE_SQUARE_ICON_SVG, encoding="utf-8")
+        icon = f"""<!doctype html><html><head><style>{base_css(512, 512, transparent=False)}
         img {{ display: block; width: 512px; height: 512px; }}
-        </style></head><body><img src="{ICON}" alt="Spoolbook icon"></body></html>"""
-        render("icon", 512, 512, icon, STORE / "icon-512.png", transparent=True)
+        </style></head><body><img src="{square_icon_svg.as_uri()}" alt="Spoolbook icon"></body></html>"""
+        render("icon", 512, 512, icon, STORE / "icon-512.png", transparent=False)
 
         banner("feature", 1024, 500, STORE / "feature-graphic-1024x500.png")
         banner("social", 1280, 640, BRAND / "github-social-preview.png")
         banner("hero", 1600, 520, BRAND / "spoolbook-hero.png", github=True)
 
-        screenshot(1, "Everything on your shelf, at a glance.", "Know what you have before you start the next print.", "02-home-inventory.png")
-        screenshot(2, "Log a print. Update the spool.", "Quantity × grams per item comes straight off the right filament.", "03-quick-print.png", "light", trim_top=40)
-        screenshot(3, "See where every gram went.", "Running balance, print history and estimated cost in one ledger.", "05-spool-detail.png", trim_top=40)
-        screenshot(4, "Every change, in order.", "Search prints and stock adjustments, then edit or remove them.", "06-history.png")
-        widget_duo()
-        appearance_duo()
+        screenshot(
+            1,
+            "Everything on your shelf, at a glance.",
+            "Track spools, labels, remaining grams and low stock offline.",
+            "02-home-inventory.png",
+        )
+        screenshot(
+            2,
+            "Multi-color AMS prints, tracked.",
+            "Save loaded spool groups and deduct every filament in one print.",
+            "ams-screen.png",
+        )
+        screenshot(
+            3,
+            "See usage, spend, and trends.",
+            "Monthly charts, material breakdowns and top spools by range.",
+            "analysis-screen.png",
+        )
+        screenshot(
+            4,
+            "See where every gram went.",
+            "Running balance, print history and estimated cost in one ledger.",
+            "05-spool-detail.png",
+        )
+        screenshot(
+            5,
+            "Every change, in order.",
+            "Search prints, AMS jobs and adjustments, then edit or remove.",
+            "06-history.png",
+        )
+        widget_duo(6)
+        settings_duo(7)
+        screenshot(
+            8,
+            "Private, offline, and portable.",
+            "No internet permission. Export JSON backups or CSV spreadsheets.",
+            "data-backup-light.png",
+        )
     finally:
         shutil.rmtree(BUILD, ignore_errors=True)
 

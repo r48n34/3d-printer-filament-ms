@@ -14,6 +14,7 @@ import {
     IconDots,
     IconEdit,
     IconFilter,
+    IconLayersSubtract,
     IconPrinter,
     IconSearch,
     IconTrash,
@@ -24,12 +25,14 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { AdjustmentFormDrawer } from "../components/AdjustmentFormDrawer";
+import { AmsPrintFormDrawer } from "../components/AmsPrintFormDrawer";
 import { EmptyState } from "../components/EmptyState";
 import { PageHeader } from "../components/PageHeader";
 import { PrintFormDrawer } from "../components/PrintFormDrawer";
 import { SpoolSwatch } from "../components/SpoolSwatch";
 import { db } from "../db";
 import { useInventoryData } from "../hooks/useInventoryData";
+import { deleteAmsPrint } from "../services/printRecords";
 import type {
     AdjustmentRecord,
     LedgerEntry,
@@ -41,14 +44,50 @@ import {
     getLedgerEntries,
     getPrintTotal,
 } from "../utils/filament";
-import { formatDateTime, formatGrams, formatMoney } from "../utils/format";
+import { formatDateTime, formatGrams, formatPrice } from "../utils/format";
+
+type HistoryDisplayItem =
+    | { kind: "single"; key: string; entry: LedgerEntry }
+    | { kind: "ams"; key: string; amsPrintId: string; prints: PrintRecord[] };
+
+function groupHistoryEntries(entries: LedgerEntry[]): HistoryDisplayItem[] {
+    const result: HistoryDisplayItem[] = [];
+    const amsMap = new Map<string, PrintRecord[]>();
+    for (const entry of entries) {
+        if (entry.type === "print" && entry.record.amsPrintId) {
+            const batchId = entry.record.amsPrintId;
+            const bucket = amsMap.get(batchId);
+            if (!bucket) {
+                const created = [entry.record];
+                amsMap.set(batchId, created);
+                result.push({
+                    kind: "ams",
+                    key: `ams-${batchId}`,
+                    amsPrintId: batchId,
+                    prints: created,
+                });
+            } else {
+                bucket.push(entry.record);
+            }
+        } else {
+            result.push({
+                kind: "single",
+                key: `${entry.type}-${entry.record.id}`,
+                entry,
+            });
+        }
+    }
+    return result;
+}
 
 export function HistoryPage() {
-    const { spools, prints, adjustments } = useInventoryData();
+    const { spools, prints, adjustments, amsGroups } = useInventoryData();
     const [printOpened, printModal] = useDisclosure(false);
+    const [amsOpened, amsModal] = useDisclosure(false);
     const [adjustmentOpened, adjustmentModal] = useDisclosure(false);
     const [filtersOpened, filters] = useDisclosure(false);
     const [editingPrint, setEditingPrint] = useState<PrintRecord>();
+    const [editingAmsPrintId, setEditingAmsPrintId] = useState<string>();
     const [editingAdjustment, setEditingAdjustment] =
         useState<AdjustmentRecord>();
     const [searchParams] = useSearchParams();
@@ -84,6 +123,8 @@ export function HistoryPage() {
                 : entry.record.reason;
         return text.toLowerCase().includes(term);
     });
+    const allDisplay = groupHistoryEntries(allEntries);
+    const displayItems = groupHistoryEntries(entries);
     const activeSpools = spools.filter(({ archivedAt }) => !archivedAt);
     const hasActiveSpools = activeSpools.length > 0;
     const advancedFilterCount = [
@@ -93,11 +134,16 @@ export function HistoryPage() {
         dateRange[1],
     ].filter(Boolean).length;
     const hasActiveFilters = Boolean(search.trim() || advancedFilterCount > 0);
-    const hasAnyActivity = allEntries.length > 0;
+    const hasAnyActivity = allDisplay.length > 0;
 
     const openPrint = (record?: PrintRecord) => {
         setEditingPrint(record);
         printModal.open();
+    };
+
+    const openAmsPrint = (amsPrintId: string) => {
+        setEditingAmsPrintId(amsPrintId);
+        amsModal.open();
     };
 
     const openAdjustment = (record?: AdjustmentRecord) => {
@@ -129,6 +175,22 @@ export function HistoryPage() {
                 notifications.show({
                     color: "teal",
                     message: "Entry deleted.",
+                });
+            },
+        });
+    };
+
+    const removeAmsBatch = (amsPrintId: string, projectName: string) => {
+        modals.openConfirmModal({
+            title: "Delete this AMS print?",
+            children: `All linked spool deductions for “${projectName}” will be deleted and balances recalculated.`,
+            labels: { confirm: "Delete", cancel: "Cancel" },
+            confirmProps: { color: "red" },
+            onConfirm: async () => {
+                await deleteAmsPrint(amsPrintId);
+                notifications.show({
+                    color: "teal",
+                    message: "AMS print deleted.",
                 });
             },
         });
@@ -270,13 +332,13 @@ export function HistoryPage() {
                     <p>
                         {hasActiveFilters ? (
                             <>
-                                Showing <strong>{entries.length}</strong> of{" "}
-                                {allEntries.length}
+                                Showing <strong>{displayItems.length}</strong>{" "}
+                                of {allDisplay.length}
                             </>
                         ) : (
                             <>
-                                {allEntries.length}{" "}
-                                {allEntries.length === 1 ? "entry" : "entries"}
+                                {allDisplay.length}{" "}
+                                {allDisplay.length === 1 ? "entry" : "entries"}
                             </>
                         )}
                     </p>
@@ -311,21 +373,43 @@ export function HistoryPage() {
                             </tr>
                         </thead>
                         <tbody>
-                            {entries.map((entry) => (
-                                <HistoryRow
-                                    key={`${entry.type}-${entry.record.id}`}
-                                    entry={entry}
-                                    spool={spools.find(
-                                        ({ id }) => id === entry.record.spoolId,
-                                    )}
-                                    onEdit={() =>
-                                        entry.type === "print"
-                                            ? openPrint(entry.record)
-                                            : openAdjustment(entry.record)
-                                    }
-                                    onDelete={() => remove(entry)}
-                                />
-                            ))}
+                            {displayItems.map((item) =>
+                                item.kind === "single" ? (
+                                    <HistoryRow
+                                        key={item.key}
+                                        entry={item.entry}
+                                        spool={spools.find(
+                                            ({ id }) =>
+                                                id ===
+                                                item.entry.record.spoolId,
+                                        )}
+                                        onEdit={() =>
+                                            item.entry.type === "print"
+                                                ? openPrint(item.entry.record)
+                                                : openAdjustment(
+                                                      item.entry.record,
+                                                  )
+                                        }
+                                        onDelete={() => remove(item.entry)}
+                                    />
+                                ) : (
+                                    <AmsHistoryRow
+                                        key={item.key}
+                                        records={item.prints}
+                                        spools={spools}
+                                        onEdit={() =>
+                                            openAmsPrint(item.amsPrintId)
+                                        }
+                                        onDelete={() =>
+                                            removeAmsBatch(
+                                                item.amsPrintId,
+                                                item.prints[0]?.projectName ??
+                                                    "AMS print",
+                                            )
+                                        }
+                                    />
+                                ),
+                            )}
                         </tbody>
                     </table>
                 </div>
@@ -370,6 +454,15 @@ export function HistoryPage() {
                 adjustments={adjustments}
                 record={editingPrint}
             />
+            <AmsPrintFormDrawer
+                opened={amsOpened}
+                onClose={amsModal.close}
+                spools={spools}
+                prints={prints}
+                adjustments={adjustments}
+                amsGroups={amsGroups}
+                amsPrintId={editingAmsPrintId}
+            />
             <AdjustmentFormDrawer
                 opened={adjustmentOpened}
                 onClose={adjustmentModal.close}
@@ -412,6 +505,120 @@ function entryDetails(entry: LedgerEntry) {
     };
 }
 
+function AmsHistoryRow({
+    records,
+    spools,
+    onEdit,
+    onDelete,
+}: {
+    records: PrintRecord[];
+    spools: Spool[];
+    onEdit: () => void;
+    onDelete: () => void;
+}) {
+    const first = records[0];
+    const spoolsById = new Map(spools.map((spool) => [spool.id, spool]));
+    const totalUsed = records.reduce(
+        (sum, record) => sum + getPrintTotal(record),
+        0,
+    );
+    const pricedCosts = records
+        .map((record) => {
+            const spool = spoolsById.get(record.spoolId);
+            return spool ? getEstimatedPrintCost(spool, record) : undefined;
+        })
+        .filter((value): value is number => value !== undefined);
+    const totalCost =
+        pricedCosts.length > 0
+            ? pricedCosts.reduce((sum, value) => sum + value, 0)
+            : undefined;
+    const spoolNames = records
+        .map((record) => spoolsById.get(record.spoolId)?.name ?? "Missing")
+        .join(", ");
+
+    return (
+        <tr className="history-row">
+            <td className="history-cell-activity">
+                <div className="history-activity">
+                    <span className="activity-icon is-print" aria-hidden="true">
+                        <IconLayersSubtract size={17} />
+                    </span>
+                    <div className="history-activity-copy">
+                        <h3>{first.projectName}</h3>
+                        <p>
+                            AMS · {records.length}{" "}
+                            {records.length === 1 ? "spool" : "spools"} ·{" "}
+                            {first.quantity}×
+                        </p>
+                    </div>
+                </div>
+            </td>
+            <td className="history-cell-spool" data-label="Spool">
+                <div className="history-spool">
+                    <span className="ams-inline-swatches">
+                        {records.slice(0, 5).map((record) => (
+                            <SpoolSwatch
+                                key={record.id}
+                                size="small"
+                                color={spoolsById.get(record.spoolId)?.color}
+                            />
+                        ))}
+                    </span>
+                    <span>{spoolNames}</span>
+                </div>
+            </td>
+            <td className="history-cell-date">
+                <time dateTime={first.printedAt}>
+                    {formatDateTime(first.printedAt)}
+                </time>
+            </td>
+            <td className="history-cell-change" data-label="Change">
+                <strong className="history-change">
+                    −{formatGrams(totalUsed)}
+                </strong>
+            </td>
+            <td className="history-cell-cost" data-label="Cost">
+                <strong
+                    className={totalCost === undefined ? "is-muted" : undefined}
+                >
+                    {totalCost !== undefined
+                        ? formatPrice(totalCost)
+                        : "Not priced"}
+                </strong>
+            </td>
+            <td className="history-cell-actions">
+                <Menu position="bottom-end" shadow="md" width={160}>
+                    <Menu.Target>
+                        <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size="md"
+                            aria-label={`Actions for ${first.projectName}`}
+                        >
+                            <IconDots size={18} />
+                        </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                        <Menu.Item
+                            leftSection={<IconEdit size={15} />}
+                            onClick={onEdit}
+                        >
+                            Edit
+                        </Menu.Item>
+                        <Menu.Item
+                            color="red"
+                            leftSection={<IconTrash size={15} />}
+                            onClick={onDelete}
+                        >
+                            Delete
+                        </Menu.Item>
+                    </Menu.Dropdown>
+                </Menu>
+            </td>
+        </tr>
+    );
+}
+
 function HistoryRow({
     entry,
     spool,
@@ -431,7 +638,7 @@ function HistoryRow({
             : undefined;
     const costLabel = isPrint
         ? estimatedCost !== undefined
-            ? formatMoney(estimatedCost, spool?.purchaseCurrency)
+            ? formatPrice(estimatedCost)
             : "Not priced"
         : "—";
 

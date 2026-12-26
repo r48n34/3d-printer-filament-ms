@@ -1,6 +1,6 @@
 # Spoolbook privacy policy
 
-**Effective date: 23 December 2026** · [Public HTML version](privacy.html)
+**Effective date: 26 December 2026** · [Public HTML version](privacy.html)
 
 Spoolbook is a local-first filament inventory, print-usage ledger and home-screen widget for Android, with a companion offline-capable web app.
 
@@ -12,9 +12,9 @@ We do not collect or receive your spool inventory, print history, notes, prices 
 
 ## Native Android app
 
-- Inventory and history live in a private on-device Room database. Appearance preferences live in private app storage.
+- Inventory (spools, labels, prints, stock adjustments and AMS spool groups) and history live in a private on-device Room database. Appearance and language preferences live in private app storage.
 - The app does not request Android's `INTERNET` permission, nor contacts, location, camera, microphone or account access.
-- Export and import use Android's system document picker. A backup is written only to the location you choose. Backups are readable JSON and are not encrypted by Spoolbook.
+- Export and import (JSON backups and CSV spreadsheets) use Android's system document picker. Files are written only to the location you choose and are readable, unencrypted files.
 - Android may include app data in device or cloud backup according to your device and Google account settings. That transfer is controlled by Android, not by a Spoolbook server. You can disable system backup or exclude the app in Android settings.
 
 ## Web app

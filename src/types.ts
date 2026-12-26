@@ -1,4 +1,25 @@
-export const MATERIALS = ["PLA", "PETG", "TPU", "ABS", "ASA", "Other"] as const;
+export const MATERIALS = [
+    "PLA",
+    "PLA+",
+    "PLA Matte",
+    "PLA Silk",
+    "PLA-CF",
+    "PETG",
+    "PETG-CF",
+    "PCTG",
+    "TPU",
+    "TPE",
+    "ABS",
+    "ASA",
+    "Nylon (PA)",
+    "PA-CF",
+    "PC",
+    "HIPS",
+    "PVA",
+    "PP",
+    "Wood-fill",
+    "Other",
+] as const;
 
 export type Material = (typeof MATERIALS)[number];
 
@@ -10,6 +31,7 @@ export interface Spool {
     customMaterial?: string;
     color?: string;
     brand?: string;
+    labels?: string[];
     purchaseDate?: string;
     purchasePrice?: number;
     purchaseCurrency?: string;
@@ -26,6 +48,16 @@ export interface PrintRecord {
     quantity: number;
     gramsPerItem: number;
     printedAt: string;
+    notes?: string;
+    amsPrintId?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface AmsGroup {
+    id: string;
+    name: string;
+    spoolIds: string[];
     notes?: string;
     createdAt: string;
     updatedAt: string;
@@ -55,4 +87,5 @@ export interface FilamentBackup {
     spools: Spool[];
     prints: PrintRecord[];
     adjustments: AdjustmentRecord[];
+    amsGroups?: AmsGroup[];
 }

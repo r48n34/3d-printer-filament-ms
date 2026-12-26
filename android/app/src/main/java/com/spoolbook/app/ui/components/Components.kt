@@ -27,12 +27,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,7 +72,6 @@ import com.spoolbook.app.ui.theme.LocalSpoolbookDarkTheme
 @Composable
 fun BrandTopBar(
     modifier: Modifier = Modifier,
-    onOpenSettings: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -126,15 +126,6 @@ fun BrandTopBar(
             maxLines = 1,
         )
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
-        if (onOpenSettings != null) {
-            IconButton(onClick = onOpenSettings) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.open_settings),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-        }
     }
 }
 
@@ -387,7 +378,7 @@ fun LoadingScreen() {
     }
 }
 
-enum class AppTab { INVENTORY, HISTORY, DATA }
+enum class AppTab { INVENTORY, AMS, HISTORY, ANALYSIS, SETTINGS }
 
 @Composable
 fun SpoolbookBottomBar(
@@ -400,12 +391,12 @@ fun SpoolbookBottomBar(
             modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 36.dp, end = 36.dp, bottom = 8.dp)
-                .height(52.dp),
+                .padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+                .height(54.dp),
         shape = RoundedCornerShape(22.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
@@ -417,6 +408,13 @@ fun SpoolbookBottomBar(
                 modifier = Modifier.weight(1f),
             )
             BottomItem(
+                label = stringResource(R.string.tab_ams),
+                icon = Icons.Outlined.Layers,
+                selected = selected == AppTab.AMS,
+                onClick = { onSelect(AppTab.AMS) },
+                modifier = Modifier.weight(1f),
+            )
+            BottomItem(
                 label = stringResource(R.string.tab_history),
                 icon = Icons.Outlined.History,
                 selected = selected == AppTab.HISTORY,
@@ -424,10 +422,17 @@ fun SpoolbookBottomBar(
                 modifier = Modifier.weight(1f),
             )
             BottomItem(
-                label = stringResource(R.string.tab_data),
-                icon = Icons.Outlined.SettingsBackupRestore,
-                selected = selected == AppTab.DATA,
-                onClick = { onSelect(AppTab.DATA) },
+                label = stringResource(R.string.tab_analysis),
+                icon = Icons.Outlined.BarChart,
+                selected = selected == AppTab.ANALYSIS,
+                onClick = { onSelect(AppTab.ANALYSIS) },
+                modifier = Modifier.weight(1f),
+            )
+            BottomItem(
+                label = stringResource(R.string.tab_settings),
+                icon = Icons.Outlined.Settings,
+                selected = selected == AppTab.SETTINGS,
+                onClick = { onSelect(AppTab.SETTINGS) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -478,9 +483,11 @@ private fun RowScope.BottomItem(
         Spacer(Modifier.height(1.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 12.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

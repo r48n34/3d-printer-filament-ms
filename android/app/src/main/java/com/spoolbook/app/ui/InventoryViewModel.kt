@@ -6,10 +6,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.spoolbook.app.backup.BackupManager
 import com.spoolbook.app.backup.BackupReadResult
+import com.spoolbook.app.backup.CsvImportPreview
+import com.spoolbook.app.backup.CsvReadResult
 import com.spoolbook.app.backup.ValidatedBackup
 import com.spoolbook.app.data.InventoryRepository
 import com.spoolbook.app.domain.ActivityItem
 import com.spoolbook.app.domain.AdjustmentRecord
+import com.spoolbook.app.domain.AmsGroup
 import com.spoolbook.app.domain.EntryType
 import com.spoolbook.app.domain.PrintRecord
 import com.spoolbook.app.ui.forms.AdjustmentDraft
@@ -49,6 +52,8 @@ class InventoryViewModel(
         val importError: String? = null,
         val pendingBackup: ValidatedBackup? = null,
         val pendingFilename: String = "",
+        val pendingCsvImport: CsvImportPreview? = null,
+        val pendingCsvFilename: String = "",
     )
 
     private val _backupUiState = MutableStateFlow(BackupUiState())
@@ -160,6 +165,87 @@ class InventoryViewModel(
             }
         }
 
+    suspend fun saveAmsGroup(
+        id: String?,
+        name: String,
+        spoolIds: List<String>,
+        notes: String?,
+    ): Result<String> =
+        attempt {
+            val cleanName = name.trim()
+            if (cleanName.isEmpty()) error("Enter an AMS group name.")
+            val cleanSpoolIds = spoolIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (cleanSpoolIds.isEmpty()) error("Add at least one spool to this AMS group.")
+            val now = repository.now()
+            val existing = id?.let { repository.findAmsGroup(it) }
+            val group =
+                AmsGroup(
+                    id = existing?.id ?: id?.takeIf { it.isNotBlank() } ?: repository.newId(),
+                    name = cleanName,
+                    spoolIds = cleanSpoolIds,
+                    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+                    createdAt = existing?.createdAt ?: now,
+                    updatedAt = now,
+                    revision = existing?.revision ?: 1L,
+                )
+            repository.saveAmsGroup(group)
+            group.id
+        }
+
+    suspend fun deleteAmsGroup(groupId: String): Result<Unit> =
+        attempt {
+            repository.deleteAmsGroup(groupId)
+        }
+
+    data class AmsPrintSpoolInput(
+        val recordId: String? = null,
+        val spoolId: String,
+        val gramsPerItem: Double,
+    )
+
+    suspend fun saveAmsPrint(
+        existingAmsPrintId: String?,
+        projectName: String,
+        quantity: Int,
+        printedAt: java.time.Instant,
+        notes: String?,
+        spools: List<AmsPrintSpoolInput>,
+    ): Result<String> =
+        attempt {
+            val cleanProject = projectName.trim()
+            if (cleanProject.isEmpty()) error("Enter what you printed.")
+            if (quantity <= 0) error("Quantity must be at least 1.")
+            if (spools.isEmpty()) error("Add at least one spool to this AMS print.")
+            if (spools.map { it.spoolId }.distinct().size != spools.size) {
+                error("Each spool can only appear once in the same AMS print.")
+            }
+            val now = repository.now()
+            val amsId = existingAmsPrintId?.takeIf { it.isNotBlank() } ?: repository.newId()
+            val cleanNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
+            val records =
+                spools.map { item ->
+                    PrintRecord(
+                        id = item.recordId?.takeIf { it.isNotBlank() } ?: repository.newId(),
+                        spoolId = item.spoolId,
+                        projectName = cleanProject,
+                        quantity = quantity,
+                        gramsPerItem = item.gramsPerItem,
+                        printedAt = printedAt,
+                        notes = cleanNotes,
+                        createdAt = now,
+                        updatedAt = now,
+                        amsPrintId = amsId,
+                    )
+                }
+            repository.saveAmsPrint(amsId, records)
+            amsId
+        }
+
+    suspend fun deleteAmsPrint(amsPrintId: String): Result<Unit> =
+        attempt {
+            repository.deleteAmsPrint(amsPrintId)
+        }
+
     /** The dashboard shortcut always stamps "now" and records the selected spool. */
     suspend fun logQuickPrint(draft: PrintDraft): Result<PrintRecord> =
         attempt {
@@ -241,6 +327,75 @@ class InventoryViewModel(
 
     fun dismissPendingBackup() {
         if (!_backupUiState.value.restoring) _backupUiState.update { it.copy(pendingBackup = null) }
+    }
+
+    fun startExportCsv(uri: Uri) {
+        if (_backupUiState.value.run { exporting || reading || restoring }) return
+        _backupUiState.update {
+            it.copy(exporting = true, successMessage = null, exportError = null, importError = null)
+        }
+        viewModelScope.launch {
+            val result = backupManager.exportCsv(uri)
+            _backupUiState.update {
+                result.fold(
+                    onSuccess = { filename -> it.copy(exporting = false, successMessage = "CSV exported as $filename.") },
+                    onFailure = { error -> it.copy(exporting = false, exportError = error.message ?: "Couldn't export CSV.") },
+                )
+            }
+        }
+    }
+
+    fun startReadCsv(uri: Uri) {
+        if (_backupUiState.value.run { exporting || reading || restoring }) return
+        _backupUiState.update {
+            it.copy(reading = true, successMessage = null, importError = null, exportError = null)
+        }
+        viewModelScope.launch {
+            val result = backupManager.readAndValidateCsv(uri)
+            _backupUiState.update {
+                when (result) {
+                    is CsvReadResult.Ready ->
+                        it.copy(
+                            reading = false,
+                            pendingCsvImport = result.preview,
+                            pendingCsvFilename = result.filename,
+                        )
+                    is CsvReadResult.Failed -> it.copy(reading = false, importError = result.message)
+                }
+            }
+        }
+    }
+
+    fun confirmCsvImport() {
+        val current = _backupUiState.value
+        val preview = current.pendingCsvImport ?: return
+        if (current.exporting || current.reading || current.restoring) return
+        _backupUiState.update { it.copy(restoring = true, importError = null) }
+        viewModelScope.launch {
+            val result = backupManager.importCsv(preview.spools)
+            _backupUiState.update { state ->
+                result.fold(
+                    onSuccess = {
+                        state.copy(
+                            restoring = false,
+                            pendingCsvImport = null,
+                            successMessage = "Imported ${preview.spools.size} spools from CSV.",
+                        )
+                    },
+                    onFailure = { error ->
+                        state.copy(
+                            restoring = false,
+                            pendingCsvImport = preview,
+                            importError = error.message ?: "Couldn't import CSV.",
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    fun dismissPendingCsvImport() {
+        if (!_backupUiState.value.restoring) _backupUiState.update { it.copy(pendingCsvImport = null) }
     }
 
     fun clearBackupMessages() {

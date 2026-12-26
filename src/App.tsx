@@ -14,6 +14,11 @@ const FilamentsPage = lazy(() =>
         default: module.FilamentsPage,
     })),
 );
+const AmsPage = lazy(() =>
+    import("./pages/AmsPage").then((module) => ({
+        default: module.AmsPage,
+    })),
+);
 const FilamentDetailPage = lazy(() =>
     import("./pages/FilamentDetailPage").then((module) => ({
         default: module.FilamentDetailPage,
@@ -24,8 +29,15 @@ const HistoryPage = lazy(() =>
         default: module.HistoryPage,
     })),
 );
-const DataPage = lazy(() =>
-    import("./pages/DataPage").then((module) => ({ default: module.DataPage })),
+const AnalysisPage = lazy(() =>
+    import("./pages/AnalysisPage").then((module) => ({
+        default: module.AnalysisPage,
+    })),
+);
+const SettingsPage = lazy(() =>
+    import("./pages/SettingsPage").then((module) => ({
+        default: module.SettingsPage,
+    })),
 );
 
 function App() {
@@ -41,12 +53,18 @@ function App() {
                 <Route element={<AppLayout />}>
                     <Route index element={<DashboardPage />} />
                     <Route path="filaments" element={<FilamentsPage />} />
+                    <Route path="ams" element={<AmsPage />} />
                     <Route
                         path="filaments/:spoolId"
                         element={<FilamentDetailPage />}
                     />
                     <Route path="history" element={<HistoryPage />} />
-                    <Route path="data" element={<DataPage />} />
+                    <Route path="analysis" element={<AnalysisPage />} />
+                    <Route path="settings" element={<SettingsPage />} />
+                    <Route
+                        path="data"
+                        element={<Navigate to="/settings" replace />}
+                    />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

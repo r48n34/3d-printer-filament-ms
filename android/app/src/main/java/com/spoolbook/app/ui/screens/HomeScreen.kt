@@ -58,6 +58,8 @@ import com.spoolbook.app.ui.components.GlassIconActionButton
 import com.spoolbook.app.ui.components.GlassSheetHandle
 import com.spoolbook.app.ui.components.GlassSurface
 import com.spoolbook.app.ui.components.LoadingScreen
+import com.spoolbook.app.ui.components.OptionPickerDialog
+import com.spoolbook.app.ui.components.PickerField
 import com.spoolbook.app.ui.components.PrimaryActionButton
 import com.spoolbook.app.ui.components.SpoolCard
 import com.spoolbook.app.ui.components.SpoolbookBottomBar
@@ -79,8 +81,9 @@ fun HomeScreen(
     onOpenSpool: (String) -> Unit,
     onAddSpool: () -> Unit,
     onLogPrint: () -> Unit,
+    onOpenAms: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenData: () -> Unit,
+    onOpenAnalysis: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val snapshot by viewModel.inventory.collectAsStateWithLifecycle()
@@ -94,23 +97,28 @@ fun HomeScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var materialName by rememberSaveable { mutableStateOf<String?>(null) }
+    var labelFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var shelfFilterName by rememberSaveable { mutableStateOf(ShelfFilter.ON_SHELF.name) }
     var appliedMaterialName by rememberSaveable { mutableStateOf<String?>(null) }
+    var appliedLabelFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var appliedShelfFilterName by rememberSaveable { mutableStateOf(ShelfFilter.ON_SHELF.name) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showMaterialPicker by remember { mutableStateOf(false) }
+    var showLabelPicker by remember { mutableStateOf(false) }
     val shelfFilter = ShelfFilter.valueOf(appliedShelfFilterName)
     val material = appliedMaterialName?.let { name -> FilamentMaterial.entries.firstOrNull { it.name == name } }
     val draftMaterial = materialName?.let { name -> FilamentMaterial.entries.firstOrNull { it.name == name } }
     val draftShelfFilter = ShelfFilter.valueOf(shelfFilterName)
 
     val filtered =
-        remember(current.spools, ledgers, query, appliedMaterialName, appliedShelfFilterName) {
+        remember(current.spools, ledgers, query, appliedMaterialName, appliedLabelFilter, appliedShelfFilterName) {
             val candidates = if (shelfFilter == ShelfFilter.ARCHIVED) current.spools else active
             filterSpools(
                 candidates,
                 FilamentFilter(
                     search = query,
                     material = material,
+                    label = appliedLabelFilter,
                     status = if (shelfFilter == ShelfFilter.ARCHIVED) SpoolStatusFilter.ARCHIVED else SpoolStatusFilter.ACTIVE,
                 ),
             ).filter { spool ->
@@ -124,30 +132,38 @@ fun HomeScreen(
                 }
             }
         }
-    val activeFilterCount = (if (shelfFilter != ShelfFilter.ON_SHELF) 1 else 0) + (if (appliedMaterialName != null) 1 else 0)
+    val activeFilterCount =
+        (if (shelfFilter != ShelfFilter.ON_SHELF) 1 else 0) +
+            (if (appliedMaterialName != null) 1 else 0) +
+            (if (appliedLabelFilter != null) 1 else 0)
     val isFiltered = query.isNotBlank() || activeFilterCount > 0
-    val hasDraftFilters = draftShelfFilter != ShelfFilter.ON_SHELF || materialName != null
+    val hasDraftFilters = draftShelfFilter != ShelfFilter.ON_SHELF || materialName != null || labelFilter != null
 
     fun clearFilters() {
         query = ""
         materialName = null
+        labelFilter = null
         shelfFilterName = ShelfFilter.ON_SHELF.name
         appliedMaterialName = null
+        appliedLabelFilter = null
         appliedShelfFilterName = ShelfFilter.ON_SHELF.name
     }
 
     fun discardDraftFilters() {
         materialName = appliedMaterialName
+        labelFilter = appliedLabelFilter
         shelfFilterName = appliedShelfFilterName
     }
 
     fun clearDraftFilters() {
         materialName = null
+        labelFilter = null
         shelfFilterName = ShelfFilter.ON_SHELF.name
     }
 
     fun applyFilters() {
         appliedMaterialName = materialName
+        appliedLabelFilter = labelFilter
         appliedShelfFilterName = shelfFilterName
         showFilters = false
     }
@@ -156,7 +172,7 @@ fun HomeScreen(
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = { BrandTopBar(onOpenSettings = onOpenSettings) },
+            topBar = { BrandTopBar() },
         ) { innerPadding ->
             LazyColumn(
                 modifier =
@@ -225,7 +241,12 @@ fun HomeScreen(
                     item(key = "empty_shelf") {
                         val noSpools = current.spools.isEmpty()
                         val activeShelfEmpty =
-                            !noSpools && active.isEmpty() && shelfFilter == ShelfFilter.ON_SHELF && query.isBlank() && materialName == null
+                            !noSpools &&
+                                active.isEmpty() &&
+                                shelfFilter == ShelfFilter.ON_SHELF &&
+                                query.isBlank() &&
+                                appliedMaterialName == null &&
+                                appliedLabelFilter == null
                         EmptyState(
                             icon = if (isFiltered && !activeShelfEmpty) Icons.Outlined.Search else Icons.Outlined.Inventory2,
                             title =
@@ -277,8 +298,10 @@ fun HomeScreen(
             onSelect = { tab ->
                 when (tab) {
                     AppTab.INVENTORY -> Unit
+                    AppTab.AMS -> onOpenAms()
                     AppTab.HISTORY -> onOpenHistory()
-                    AppTab.DATA -> onOpenData()
+                    AppTab.ANALYSIS -> onOpenAnalysis()
+                    AppTab.SETTINGS -> onOpenSettings()
                 }
             },
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -330,32 +353,23 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Text(
-                        stringResource(R.string.material),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    PickerField(
+                        label = stringResource(R.string.material),
+                        value =
+                            when (draftMaterial) {
+                                null -> ""
+                                FilamentMaterial.OTHER -> stringResource(R.string.other_material)
+                                else -> draftMaterial.label
+                            },
+                        placeholder = stringResource(R.string.all_materials),
+                        onClick = { showMaterialPicker = true },
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChipButton(
-                            label = stringResource(R.string.all_materials),
-                            selected = materialName == null,
-                            onClick = { materialName = null },
-                        )
-                        FilamentMaterial.entries.forEach { option ->
-                            FilterChipButton(
-                                label =
-                                    when (option) {
-                                        FilamentMaterial.OTHER -> stringResource(R.string.other_material)
-                                        else -> option.label
-                                    },
-                                selected = draftMaterial == option,
-                                onClick = { materialName = option.name },
-                            )
-                        }
-                    }
+                    PickerField(
+                        label = stringResource(R.string.labels),
+                        value = labelFilter.orEmpty(),
+                        placeholder = stringResource(R.string.all_labels),
+                        onClick = { showLabelPicker = true },
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -373,5 +387,45 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showMaterialPicker) {
+        val allLabel = stringResource(R.string.all_materials)
+        val otherLabel = stringResource(R.string.other_material)
+        val options =
+            remember(allLabel, otherLabel) {
+                listOf("" to allLabel) +
+                    FilamentMaterial.entries.map { option ->
+                        option.name to if (option == FilamentMaterial.OTHER) otherLabel else option.label
+                    }
+            }
+        OptionPickerDialog(
+            title = stringResource(R.string.material),
+            options = options,
+            selectedValue = materialName.orEmpty(),
+            onSelect = { selected ->
+                materialName = selected.takeIf { it.isNotEmpty() }
+                showMaterialPicker = false
+            },
+            onDismiss = { showMaterialPicker = false },
+        )
+    }
+
+    if (showLabelPicker) {
+        val allLabelsText = stringResource(R.string.all_labels)
+        val labelOptions =
+            remember(allLabelsText, current.uniqueLabels) {
+                listOf("" to allLabelsText) + current.uniqueLabels.map { it to it }
+            }
+        OptionPickerDialog(
+            title = stringResource(R.string.labels),
+            options = labelOptions,
+            selectedValue = labelFilter.orEmpty(),
+            onSelect = { selected ->
+                labelFilter = selected.takeIf { it.isNotEmpty() }
+                showLabelPicker = false
+            },
+            onDismiss = { showLabelPicker = false },
+        )
     }
 }

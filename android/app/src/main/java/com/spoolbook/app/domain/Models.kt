@@ -7,10 +7,24 @@ enum class FilamentMaterial(
     val label: String,
 ) {
     PLA("PLA"),
+    PLA_PLUS("PLA+"),
+    PLA_MATTE("PLA Matte"),
+    PLA_SILK("PLA Silk"),
+    PLA_CF("PLA-CF"),
     PETG("PETG"),
+    PETG_CF("PETG-CF"),
+    PCTG("PCTG"),
     TPU("TPU"),
+    TPE("TPE"),
     ABS("ABS"),
     ASA("ASA"),
+    NYLON_PA("Nylon (PA)"),
+    PA_CF("PA-CF"),
+    PC("PC"),
+    HIPS("HIPS"),
+    PVA("PVA"),
+    PP("PP"),
+    WOOD_FILL("Wood-fill"),
     OTHER("Other"),
     ;
 
@@ -27,6 +41,7 @@ data class Spool(
     val customMaterial: String? = null,
     val color: String? = null,
     val brand: String? = null,
+    val labels: List<String> = emptyList(),
     val purchaseDate: LocalDate? = null,
     val purchasePrice: Double? = null,
     val purchaseCurrency: String? = null,
@@ -45,6 +60,17 @@ data class PrintRecord(
     val quantity: Int,
     val gramsPerItem: Double,
     val printedAt: Instant,
+    val notes: String? = null,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val revision: Long = 1,
+    val amsPrintId: String? = null,
+)
+
+data class AmsGroup(
+    val id: String,
+    val name: String,
+    val spoolIds: List<String>,
     val notes: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -94,6 +120,8 @@ data class ActivityItem(
     val adjustmentKind: AdjustmentKind? = null,
     val amountG: Double? = null,
     val reason: String? = null,
+    /** Shared batch ID when this print belongs to a multi-color AMS print. */
+    val amsPrintId: String? = null,
     /** Internal concurrency version; never exported in Spoolbook v1 backups. */
     val revision: Long = 1,
 )
@@ -110,6 +138,7 @@ fun PrintRecord.toActivity() =
         projectName = projectName,
         quantity = quantity,
         gramsPerItem = gramsPerItem,
+        amsPrintId = amsPrintId,
         revision = revision,
     )
 

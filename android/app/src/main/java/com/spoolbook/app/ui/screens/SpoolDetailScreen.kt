@@ -59,7 +59,7 @@ import com.spoolbook.app.domain.SpoolLedger
 import com.spoolbook.app.domain.buildLedger
 import com.spoolbook.app.domain.effectiveMaterial
 import com.spoolbook.app.domain.formatGramsCompact
-import com.spoolbook.app.domain.formatMoney
+import com.spoolbook.app.domain.formatPrice
 import com.spoolbook.app.domain.formatStockPercent
 import com.spoolbook.app.domain.stockPercent
 import com.spoolbook.app.domain.stockStatus
@@ -100,6 +100,7 @@ fun SpoolDetailScreen(
     onLogPrint: (String) -> Unit,
     onAdjust: (String) -> Unit,
     onEditPrint: (String) -> Unit,
+    onEditAmsPrint: (String) -> Unit,
     onEditAdjustment: (String) -> Unit,
 ) {
     val snapshot by viewModel.inventory.collectAsStateWithLifecycle()
@@ -141,7 +142,6 @@ fun SpoolDetailScreen(
     val archived = spool.archivedAt != null
     val status = spool.stockStatus(ledger.balanceG)
     val subtitle = listOfNotNull(effectiveMaterial(spool), spool.brand?.takeIf { it.isNotBlank() }).joinToString(" · ")
-    val currency = spool.purchaseCurrency
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -285,7 +285,7 @@ fun SpoolDetailScreen(
                 }
             }
             item {
-                SpoolSummaryCard(spool, ledger, subtitle, status, currency)
+                SpoolSummaryCard(spool, ledger, subtitle, status)
             }
             item {
                 SectionLabel(stringResource(R.string.details))
@@ -295,9 +295,12 @@ fun SpoolDetailScreen(
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         DetailRow(stringResource(R.string.material), effectiveMaterial(spool))
                         DetailRow(stringResource(R.string.color), spool.color ?: stringResource(R.string.not_set))
+                        if (spool.labels.isNotEmpty()) {
+                            DetailRow(stringResource(R.string.labels), spool.labels.joinToString(", "))
+                        }
                         DetailRow(stringResource(R.string.starting_weight), formatGramsCompact(spool.initialWeightG))
                         spool.purchaseDate?.let { DetailRow(stringResource(R.string.purchased), formatLocalDate(it)) }
-                        spool.purchasePrice?.let { DetailRow(stringResource(R.string.purchase_price), formatMoney(it, currency)) }
+                        spool.purchasePrice?.let { DetailRow(stringResource(R.string.purchase_price), formatPrice(it)) }
                         if (!spool.notes.isNullOrBlank()) {
                             DetailRow(stringResource(R.string.notes), spool.notes, showDivider = false)
                         }
@@ -332,13 +335,19 @@ fun SpoolDetailScreen(
                 items(ledger.entries.reversed(), key = { "${it.activity.type}:${it.activity.id}" }) { line ->
                     LedgerCard(
                         line = line,
-                        currency = currency,
                         enabled = !working,
                         onClick = {
                             feedback = null
                             errorMessage = null
                             when (line.activity.type) {
-                                EntryType.PRINT -> onEditPrint(line.activity.id)
+                                EntryType.PRINT -> {
+                                    val batchId = line.activity.amsPrintId
+                                    if (!batchId.isNullOrBlank()) {
+                                        onEditAmsPrint(batchId)
+                                    } else {
+                                        onEditPrint(line.activity.id)
+                                    }
+                                }
                                 EntryType.ADJUSTMENT -> onEditAdjustment(line.activity.id)
                             }
                         },
@@ -420,7 +429,6 @@ private fun SpoolSummaryCard(
     ledger: SpoolLedger,
     subtitle: String,
     status: com.spoolbook.app.domain.StockStatus,
-    currency: String?,
 ) {
     val colors = MaterialTheme.colorScheme
     val belowZero = ledger.balanceG < 0.0
@@ -486,7 +494,7 @@ private fun SpoolSummaryCard(
                 SummaryMetric(stringResource(R.string.printed), formatGramsCompact(ledger.totalPrintedG), Modifier.weight(1f))
                 SummaryMetric(
                     stringResource(R.string.estimated_cost),
-                    ledger.estimatedCost?.let { formatMoney(it, currency) } ?: stringResource(R.string.not_priced),
+                    ledger.estimatedCost?.let(::formatPrice) ?: stringResource(R.string.not_priced),
                     Modifier.weight(1.2f),
                 )
                 SummaryMetric(stringResource(R.string.prints), ledger.printCount.toString(), Modifier.weight(0.65f))
@@ -550,7 +558,6 @@ private fun DetailRow(
 @Composable
 private fun LedgerCard(
     line: LedgerLine,
-    currency: String?,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -560,8 +567,9 @@ private fun LedgerCard(
     val title = if (isPrint) activity.projectName.orEmpty() else activity.reason.orEmpty()
     val detail =
         if (isPrint) {
-            val cost = line.estimatedCost?.let { " · ${formatMoney(it, currency)}" }.orEmpty()
-            "${formatPrintDetail(activity.quantity ?: 0, activity.gramsPerItem ?: 0.0)}$cost"
+            val amsTag = if (!activity.amsPrintId.isNullOrBlank()) "${stringResource(R.string.ams_badge)} · " else ""
+            val cost = line.estimatedCost?.let { " · ${formatPrice(it)}" }.orEmpty()
+            "$amsTag${formatPrintDetail(activity.quantity ?: 0, activity.gramsPerItem ?: 0.0)}$cost"
         } else {
             adjustmentKindLabel(activity.adjustmentKind, activity.amountG)
         }

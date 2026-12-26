@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
@@ -27,10 +30,14 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +66,7 @@ import com.spoolbook.app.R
 import com.spoolbook.app.domain.Spool
 import com.spoolbook.app.domain.effectiveMaterial
 import com.spoolbook.app.domain.formatGramsCompact
+import com.spoolbook.app.domain.normalizeLabels
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -92,6 +101,328 @@ fun SpoolbookTextField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = keyboardActions,
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> DropdownMenuField(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = options.firstOrNull { it.first == selected }?.second.orEmpty()
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { if (enabled) expanded = it },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            singleLine = true,
+            shape = RoundedCornerShape(8.dp),
+            modifier =
+                Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = enabled)
+                    .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 320.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            options.forEach { (optionValue, optionLabel) ->
+                val isSelected = optionValue == selected
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = optionLabel,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color =
+                                if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                        )
+                    },
+                    trailingIcon =
+                        if (isSelected) {
+                            {
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = stringResource(R.string.option_selected),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    onClick = {
+                        onSelect(optionValue)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SuggestTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    suggestions: List<String>,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val query = value.trim()
+    val filtered =
+        remember(suggestions, query) {
+            if (query.isEmpty()) {
+                suggestions
+            } else {
+                suggestions.filter { it.contains(query, ignoreCase = true) && !it.equals(query, ignoreCase = true) }
+            }
+        }
+    val showMenu = enabled && expanded && filtered.isNotEmpty()
+
+    ExposedDropdownMenuBox(
+        expanded = showMenu,
+        onExpandedChange = {
+            if (enabled && suggestions.isNotEmpty()) {
+                expanded = it
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { next ->
+                onValueChange(next)
+                expanded = true
+            },
+            modifier =
+                Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryEditable, enabled = enabled)
+                    .fillMaxWidth()
+                    .onFocusChanged { focusState ->
+                        if (focusState.isFocused && suggestions.isNotEmpty()) {
+                            expanded = true
+                        } else if (!focusState.isFocused) {
+                            expanded = false
+                        }
+                    },
+            enabled = enabled,
+            label = { Text(label) },
+            placeholder = placeholder?.let { { Text(it) } },
+            trailingIcon =
+                if (suggestions.isNotEmpty()) {
+                    { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showMenu) }
+                } else {
+                    null
+                },
+            singleLine = true,
+            shape = RoundedCornerShape(8.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        )
+        ExposedDropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 220.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            filtered.forEach { suggestion ->
+                DropdownMenuItem(
+                    text = { Text(suggestion) },
+                    onClick = {
+                        onValueChange(suggestion)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LabelTagInput(
+    labels: List<String>,
+    onLabelsChange: (List<String>) -> Unit,
+    suggestions: List<String>,
+    label: String,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var input by remember { mutableStateOf("") }
+    val colors = MaterialTheme.colorScheme
+
+    fun addLabel(raw: String) {
+        val candidate = raw.trim()
+        if (candidate.isEmpty()) return
+        onLabelsChange(normalizeLabels(labels + candidate))
+    }
+
+    fun commitInput() {
+        val parts = input.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.isNotEmpty()) {
+            onLabelsChange(normalizeLabels(labels + parts))
+            input = ""
+        }
+    }
+
+    val selectedKeys = remember(labels) { labels.map { it.lowercase() }.toSet() }
+    val query = input.trim()
+    val availableSuggestions =
+        remember(suggestions, selectedKeys, query) {
+            suggestions
+                .filter { it.lowercase() !in selectedKeys }
+                .filter { query.isEmpty() || it.contains(query, ignoreCase = true) }
+        }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = input,
+            onValueChange = { next ->
+                if (next.contains(',')) {
+                    val parts = next.split(',')
+                    parts.dropLast(1).forEach(::addLabel)
+                    input = parts.last()
+                } else {
+                    input = next
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            label = { Text(label) },
+            placeholder = { Text(placeholder) },
+            singleLine = true,
+            shape = RoundedCornerShape(8.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commitInput() }),
+            trailingIcon = {
+                if (input.isNotBlank()) {
+                    IconButton(onClick = ::commitInput, enabled = enabled) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = stringResource(R.string.add_label),
+                            tint = colors.primary,
+                        )
+                    }
+                }
+            },
+        )
+
+        if (labels.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                labels.forEach { tag ->
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.primaryContainer,
+                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .clickable(enabled = enabled) {
+                                        onLabelsChange(labels.filterNot { it.equals(tag, ignoreCase = true) })
+                                    }.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.remove_label, tag),
+                                tint = colors.onPrimaryContainer,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (availableSuggestions.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.existing_labels),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    availableSuggestions.take(12).forEach { suggestion ->
+                        Surface(
+                            onClick = {
+                                if (enabled) {
+                                    addLabel(suggestion)
+                                    input = ""
+                                }
+                            },
+                            enabled = enabled,
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.surfaceVariant,
+                            border = BorderStroke(1.dp, colors.outlineVariant),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = null,
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = suggestion,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -296,8 +627,13 @@ fun OptionPickerDialog(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                Column(modifier = Modifier.padding(horizontal = 10.dp)) {
-                    options.forEach { (value, label) ->
+                LazyColumn(
+                    modifier =
+                        Modifier
+                            .padding(horizontal = 10.dp)
+                            .heightIn(max = 400.dp),
+                ) {
+                    items(options, key = { it.first }) { (value, label) ->
                         val selected = value == selectedValue
                         Row(
                             modifier =

@@ -59,6 +59,12 @@ interface PrintDao {
     @Query("SELECT * FROM prints WHERE id = :id")
     suspend fun findById(id: String): PrintEntity?
 
+    @Query("SELECT * FROM prints WHERE amsPrintId = :amsPrintId ORDER BY createdAt, id")
+    suspend fun findByAmsPrintId(amsPrintId: String): List<PrintEntity>
+
+    @Query("DELETE FROM prints WHERE amsPrintId = :amsPrintId")
+    suspend fun deleteByAmsPrintId(amsPrintId: String)
+
     @Upsert
     suspend fun upsert(print: PrintEntity)
 
@@ -102,4 +108,36 @@ interface AdjustmentDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAll(adjustments: List<AdjustmentEntity>)
+}
+
+@Dao
+interface AmsGroupDao {
+    @Query("SELECT * FROM ams_groups ORDER BY createdAt, id")
+    fun observeAll(): Flow<List<AmsGroupEntity>>
+
+    @Query("SELECT * FROM ams_groups ORDER BY createdAt, id")
+    suspend fun getAll(): List<AmsGroupEntity>
+
+    @Query("SELECT id, revision FROM ams_groups")
+    suspend fun revisions(): Map<
+        @MapColumn(columnName = "id")
+        String,
+        @MapColumn(columnName = "revision")
+        Long,
+    >
+
+    @Query("SELECT * FROM ams_groups WHERE id = :id")
+    suspend fun findById(id: String): AmsGroupEntity?
+
+    @Upsert
+    suspend fun upsert(group: AmsGroupEntity)
+
+    @Query("DELETE FROM ams_groups WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(groups: List<AmsGroupEntity>)
+
+    @Query("DELETE FROM ams_groups")
+    suspend fun deleteAll()
 }

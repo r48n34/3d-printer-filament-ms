@@ -242,31 +242,9 @@ fun formatGramsCompact(value: Double): String {
     }
 }
 
-fun formatMoney(
-    value: Double,
-    currency: String?,
-): String {
+fun formatPrice(value: Double): String {
     if (!value.isFinite()) return "—"
-    val code = currency?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: "HKD"
-    val amount = String.format(java.util.Locale.US, "%,.2f", roundTo(value, 2))
-    return if (code.length == 3 && code.all { it.isLetter() }) {
-        try {
-            java.text.NumberFormat
-                .getCurrencyInstance(
-                    java.util.Locale
-                        .Builder()
-                        .setLanguage("en")
-                        .setRegion("HK")
-                        .build(),
-                ).apply {
-                    this.currency = java.util.Currency.getInstance(code)
-                }.format(roundTo(value, 2))
-        } catch (_: Exception) {
-            "$code $amount"
-        }
-    } else {
-        "$code $amount".trim()
-    }
+    return String.format(java.util.Locale.US, "%,.2f", roundTo(value, 2))
 }
 
 fun isValidHexColor(value: String?): Boolean = value != null && Regex("^#[0-9a-fA-F]{6}$").matches(value.trim())

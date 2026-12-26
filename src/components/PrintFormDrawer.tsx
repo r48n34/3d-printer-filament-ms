@@ -23,7 +23,7 @@ import {
     getEstimatedPrintCost,
     getPrintTotal,
 } from "../utils/filament";
-import { dateTimeInputValue, formatGrams, formatMoney } from "../utils/format";
+import { dateTimeInputValue, formatGrams, formatPrice } from "../utils/format";
 
 interface PrintFormValues {
     spoolId: string;
@@ -260,10 +260,7 @@ export function PrintFormDrawer({
                             <span>Estimated cost</span>
                             <strong>
                                 {estimatedCost !== undefined
-                                    ? formatMoney(
-                                          estimatedCost,
-                                          selectedSpool?.purchaseCurrency,
-                                      )
+                                    ? formatPrice(estimatedCost)
                                     : "Not priced"}
                             </strong>
                         </div>
